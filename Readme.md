@@ -59,7 +59,7 @@ mantiene en la pantalla.
 
 ## 🗄️ Configuración de la capa de persistencia
 
-El proyecto utiliza **PostgreSQL 18** como sistema gestor de bases de datos, ejecutándose localmente en el **puerto `5433`** o en donde se haya instalado para correr por defecto el motor.
+El proyecto utiliza **PostgreSQL 19** como sistema gestor de bases de datos, ejecutándose localmente en el **puerto `5432`** o en donde se haya instalado para correr por defecto el motor.
 
 La aplicación está configurada para crear automáticamente la base de datos `capital_humano` si todavía no existe, por lo que **no es necesario crearla manualmente** antes de iniciar el proyecto.
 
@@ -79,7 +79,7 @@ Ambas variables deben contener las credenciales establecidas durante la instalac
 Spring Boot utiliza las variables de entorno anteriores para configurar el acceso a la base de datos:
 
 ```properties
-app.db.port=5433
+app.db.port=5432
 app.db.name=capital_humano
 spring.datasource.url=jdbc:postgresql://localhost:${app.db.port}/${app.db.name}
 spring.datasource.username=${DB_capital_humano}
