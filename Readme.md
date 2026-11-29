@@ -40,13 +40,11 @@ Otras dependencias viene por defecto con el inicializar de spring como jackson b
 Precisara Next.js por lo cual debera instalar NodeJS ( es importante aclarar que Next.js requiere
 la versión 20.9 o superior de nodeJS), el mismo se puede descargar desde el siguiente link:
 https://nodejs.org/en/download
-o ejecutar npm install
 
-Una vez instalado, proceda a ejecutar los siguientes comandos para crear y levantar el entorno de ejecucion:
-```git bash
- npx create-next-app@latest my-app --yes
- cd my-app
- npm run dev
+pnpm create next-app@latest my-app --yes
+cd my-app
+pnpm dev
+
 ```
 Set-Location '.\Frontend Diseño\my-app'
 npm ci
@@ -125,12 +123,3 @@ Pueden realizar peticiones desde alguna herramienta como INSOMNIA o Postman
 Tambien puede usar la que genera swagger-ui 
 
 ### Producción y documentación
-
-Las instrucciones para construir el frontend y el backend, configurar el entorno,
-consultar la API e iniciar la documentación JavaDoc están en la
-[guía de operación y producción](./docs/operacion-produccion.md).
----
-
-
-
-
