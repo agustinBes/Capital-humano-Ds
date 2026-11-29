@@ -1,6 +1,5 @@
 package com.practical.consultora_rrhh.modelo.clases;
 
-import com.practical.consultora_rrhh.dto.request.opcionDtoCreate;
 import com.practical.consultora_rrhh.dto.request.opcionRespuestaDtoCreate;
 import com.practical.consultora_rrhh.dto.response.opcionRespuestaDto;
 import jakarta.persistence.*;
@@ -42,16 +41,20 @@ public class OpcionRespuesta {
  @Column()
  private String descripcion;
  @Column()
- private boolean activo;
+ private boolean eliminacion;
  /*
  * @ElementCollection: indica que es una colección de objetos embebidos.
 @CollectionTable: establece la tabla donde se almacenan.
 @JoinColumn: indica la FK hacia opcion_respuesta.
 @OrderColumn: indica la columna que almacena la posición de cada elemento de la lista.
  * */
-    @ElementCollection
-    @CollectionTable(name = "opcion",joinColumns = @JoinColumn(name = "id_opcion_respuesta"))
-    private List<Opcion> opciones = new ArrayList<>();
+//    @ElementCollection
+//    @CollectionTable(name = "opcion",joinColumns = @JoinColumn(name = "id_opcion_respuesta"))
+ @OneToMany(
+         mappedBy = "opcionRespuesta",
+         cascade = {CascadeType.PERSIST, CascadeType.MERGE}
+ )
+ private List<Opcion> opciones = new ArrayList<>();
 
     public  OpcionRespuesta(opcionRespuestaDtoCreate dto) {
         this.id = null;
@@ -73,6 +76,6 @@ public class OpcionRespuesta {
                         .map(Opcion::new)
                         .toList()
         );
-        this.activo=true;
+        this.eliminacion =false;
     }
 }
