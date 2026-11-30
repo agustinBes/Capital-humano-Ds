@@ -4,6 +4,9 @@
 ***  
 
 Desarrollaremos un proyecto Full Stack de una empresa Gestora de recursos humanos para la materia Desarrollo de Software y en colaboracion con el Trabajo de la materia Diseño de Sistemas
+# Seguimiento de proyecto 
+https://trello.com/b/djlMxxEn/desarrollo-de-software
+
 
 # Configuracion del entorno
 
