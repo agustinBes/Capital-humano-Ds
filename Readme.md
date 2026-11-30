@@ -41,15 +41,12 @@ Precisara Next.js por lo cual debera instalar NodeJS ( es importante aclarar que
 la versión 20.9 o superior de nodeJS), el mismo se puede descargar desde el siguiente link:
 https://nodejs.org/en/download
 
-pnpm create next-app@latest my-app --yes
-cd my-app
-pnpm dev
+Ejectar el instalador del gestor de paquetes que usaremos
+npm install -g pnpm
 
-```
-Set-Location '.\Frontend Diseño\my-app'
-npm ci
-$env:BACKEND_API_URL = 'http://localhost:8080'
-npm run start:prod
+luego ejecutar pnpm i
+Para correr usar **pnpm dev**
+
 
 ### Orden de mérito
 
