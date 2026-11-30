@@ -42,11 +42,11 @@ la versión 20.9 o superior de nodeJS), el mismo se puede descargar desde el sig
 https://nodejs.org/en/download
 
 Ejectar el instalador del gestor de paquetes que usaremos
+``` Instalador
 npm install -g pnpm
-
-luego ejecutar pnpm i
-Para correr usar **pnpm dev**
-
+ pnpm i
+pnpm dev
+```
 
 ### Orden de mérito
 
