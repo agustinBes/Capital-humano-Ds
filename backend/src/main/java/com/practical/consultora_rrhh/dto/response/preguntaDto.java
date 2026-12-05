@@ -1,5 +1,6 @@
 package com.practical.consultora_rrhh.dto.response;
 
+//import com.practical.consultora_rrhh.dto.request.preguntaDtoCreateIa;
 import com.practical.consultora_rrhh.modelo.clases.Pregunta;
 
 import java.util.List;

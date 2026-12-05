@@ -35,7 +35,7 @@ realizamos la creacion del proyecto base a traves de [Spring Boot initializer](h
 11. jackson-datatype-jsr310
 12. OpenPdf-html
 13. spring-boot-starter-thymeleaf
-Otras dependencias viene por defecto con el inicializar de spring como jackson base
+Otras dependencias vienen por defecto con el inicializador de spring como jackson base
 
 --- 
 ## Requisitos Previos

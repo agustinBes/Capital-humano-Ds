@@ -74,14 +74,8 @@ public class ServiceOpcionRespuesta implements IserviceOpcionRespuesta {
 
         validators.validarFormatoOpciones(dto.opciones());
         OpcionRespuesta entidad = new OpcionRespuesta(dto);
-    List<Opcion> ordenadas = entidad.getOpciones().stream()
-            .sorted(Comparator.comparing(
-                    Opcion::getOrden,
-                    Comparator.nullsLast(Comparator.naturalOrder())
-            ))
-            .toList();
-    // Si tu setter espera List<Opcion>:
-    entidad.setOpciones(ordenadas);
+        entidad.getOpciones().forEach(o->
+                o.setOpcionRespuesta(entidad));
 
         OpcionRespuesta guardada = dao.guardar(entidad);
 

@@ -21,7 +21,7 @@ public interface IcontrollerCuestionario  {
 
     
 ResponseEntity<List<evaluadosDto>>  evaluarCandidatos(@Valid List<Long> candidatos, String idPuesto);
-ResponseEntity<byte[]>  exportarCandidatosEvaluados(List<evaluadosDto> datos) throws ErrorExportException;
+ResponseEntity<byte[]>  exportarCandidatosEvaluados(List<evaluadosDto> datos, String nombrePuesto) throws ErrorExportException;
 
     ResponseEntity<cuestionarioDto> preguntaContestadas(@RequestBody @Valid cuestionarioDtoCreate cuestionario, @PathVariable String id);
 }

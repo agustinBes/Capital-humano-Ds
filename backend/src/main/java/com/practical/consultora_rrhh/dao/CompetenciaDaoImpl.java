@@ -1,5 +1,6 @@
 package com.practical.consultora_rrhh.dao;
 
+import com.practical.consultora_rrhh.dao.specifications.CompetenciaSpecifications;
 import com.practical.consultora_rrhh.interfaces.dao.ICompetenciaDao;
 import com.practical.consultora_rrhh.interfaces.repositorio.competenciaRepository;
 import com.practical.consultora_rrhh.modelo.clases.Competencia;
@@ -37,7 +38,7 @@ public class CompetenciaDaoImpl implements ICompetenciaDao {
      * Buscando coincidencias parciales
      */
     public List<Competencia> buscar(String nombre) {
-        Specification<Competencia> filtro= TextoSpecifications.coincidencia("nombre",nombre,true,false);
+        Specification<Competencia> filtro= CompetenciaSpecifications.buscar(nombre);
         return  repository.findAll(filtro);
     }
 

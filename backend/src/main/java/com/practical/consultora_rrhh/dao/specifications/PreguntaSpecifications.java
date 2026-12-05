@@ -24,7 +24,7 @@ public class PreguntaSpecifications {
 //---------------------------------PREGUNTA-----------------------------------------
             if (TextoUtils.tieneContenido(filtro.pregunta())) {
                 predicados.add(
-                        TextoSpecifications.buscarTexto(cb, root.get("nombre"), filtro.pregunta(), false));
+                        TextoSpecifications.buscarTexto(cb, root.get("nombre"), filtro.pregunta(), true));
             }
 //---------------------------------COMPETENCIA-----------------------------------------
 
@@ -52,7 +52,7 @@ predicados.add(cb.isFalse(root.get("eliminacion")));
     private static Predicate buscarNombreOCodigo(
             CriteriaBuilder cb,Path<?> entidad,String texto) {
 
-        Predicate nombre = TextoSpecifications.buscarTexto(cb,entidad.get("nombre"),texto,false);
+        Predicate nombre = TextoSpecifications.buscarTexto(cb,entidad.get("nombre"),texto,true);
 
         Predicate codigo=TextoSpecifications.buscarTexto(cb,entidad.get("codigo"),texto,false);
 

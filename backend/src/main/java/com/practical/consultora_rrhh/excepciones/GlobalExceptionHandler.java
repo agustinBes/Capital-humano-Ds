@@ -175,4 +175,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> manejarColeccionCorrupta(IndexOutOfBoundsException e) {
         return respuesta(HttpStatus.BAD_REQUEST, e.getMessage());
     }
+    @ExceptionHandler(ServicioIaException.class)
+    public ResponseEntity<Map<String, Object>> manejarServicioIa(ServicioIaException e) {
+        return respuesta(HttpStatus.REQUEST_TIMEOUT, e.getMessage());
+    }
 }

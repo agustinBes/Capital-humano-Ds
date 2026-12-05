@@ -79,7 +79,7 @@ List<puestoOrdenMeritoDto> resultados=new ArrayList<>();
             }
             else{
             f = fecha.toString();}
-            evaluacionesOrdenMeritoDto nuevo = new evaluacionesOrdenMeritoDto(idC, idCandidato, nombre, estado, f);
+            evaluacionesOrdenMeritoDto nuevo = new evaluacionesOrdenMeritoDto(idC, idCandidato, nombre, f,estado);
             resultados.add(nuevo);}
         return resultados;
     }
@@ -143,14 +143,18 @@ public
         List<PuestoCompetencia> competencias=puestoMediator.obtenerCompetencias(puesto.getId());
 //obtener las competencias evaluadas en el cuestionario
         List<Competencia>   competenciasEvaluadas=cualquiera.getPuntajes().keySet().stream().toList();
-//obtener ponderaciones de competencias evaluadas en el cuestionario descartando las no evaluadas
+        //obtener ponderaciones de competencias evaluadas en el cuestionario descartando las no evaluadas
 List<PuestoCompetencia> evaluadas=new ArrayList<>();
 for(Competencia c:competenciasEvaluadas) {
-    PuestoCompetencia pc = competencias.stream()
-            .filter(o -> o.getCompetencia().equals(c))
-            .findFirst().orElse(null);
-    if (pc != null) {        evaluadas.add(pc);}
+    competencias.stream()
+            .filter(o -> o.getCompetencia().getId().equals(c.getId()))
+            .findFirst().ifPresent(evaluadas::add);
+
 }
+if(evaluadas.isEmpty()){
+    System.out.println("hola mundo");}
+evaluadas
+        .forEach(o-> System.out.println(o.getCompetencia().getNombre()));
      List<Cuestionario> aprobados=completo.stream()
                 .filter(o-> aprobados(o,evaluadas) )
              .toList();
@@ -161,22 +165,17 @@ for(Competencia c:competenciasEvaluadas) {
 
 return  pdfRenderer.renderizar(puesto, evaluadas, aprobados, noAprobados, incompleto, sinContestar);
     }
+    private boolean aprobados(Cuestionario c, List<PuestoCompetencia> p) {
 
-    private boolean aprobados(Cuestionario c,List<PuestoCompetencia> p) {
-        for(PuestoCompetencia pc:p) {
-            Competencia competencia=pc.getCompetencia();
-            short requerido=pc.getPonderacion();
-            BigDecimal puntos=c.getPuntajes().get(competencia);
-            if(puntos!=null){
-
-                if(puntos.doubleValue()<requerido){
-return false;
-                }
-            }
+        for (PuestoCompetencia pc : p) {
+            Competencia competencia = pc.getCompetencia();
+            short requerido = pc.getPonderacion();
+            BigDecimal obtenido = c.getPuntajes().get(competencia);
+if(BigDecimal.valueOf(requerido).compareTo(obtenido)>0){
+                return false; }
         }
 
-return true;
-    }
+        return true;}
 private BigDecimal calcularPuntaje(Cuestionario c){
     BigDecimal aux= c.getPuntajes().values().stream()
             .filter(Objects::nonNull)

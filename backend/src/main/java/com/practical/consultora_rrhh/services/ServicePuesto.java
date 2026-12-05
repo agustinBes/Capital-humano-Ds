@@ -100,10 +100,17 @@ return new puestoDto(actualizado ==null? actual:actualizado,caracteristicas);
 
     @Override
     public List<puestoDto> obtenerTodos() {
-        return dao.obtenerTodos()
-                .stream()
-                .map(puestoDto::new)
-                .toList();
+        List<Puesto> puesto=  dao.obtenerTodos();
+        List<PuestoCompetencia> competencia=puestoCompetenciaDao.obtenerTodos();
+
+        List<puestoDto> resultados=new ArrayList<>();
+        for(Puesto p:puesto){
+            List<PuestoCompetencia> competencias=competencia.stream()
+                    .filter(o->o.getPuesto().equals(p))
+                    .collect(Collectors.toList());
+            resultados.add(new puestoDto(p,competencias));
+        }
+        return resultados;
     }
 
     @Override

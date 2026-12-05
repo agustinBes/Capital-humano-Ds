@@ -120,7 +120,11 @@ Bloque actual=aux.getFirst();
                     .ifPresent(o -> {
                         short puntaje = o.getPregunta()
                                 .getPonderaciones()
-                                .get(opcion)
+                                .stream()
+                                .filter(ponderacion -> ponderacion.getFila() == opcion)
+                                .findFirst()
+                                .orElseThrow(() -> new IntegridadComprometidaException(
+                                        "No existe una ponderación para la opción seleccionada"))
                                 .getPuntaje();
 
                         o.setOpcion(opcion);

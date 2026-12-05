@@ -182,7 +182,6 @@ public cuestionarioDto actualizarCuestionario(cuestionarioDtoCreate c, Long id) 
     List<itemCuestionarioDtoCreate> items = c.items();
     if (actual.getCandidato().getId().equals(idCandidato) && actual.getPuesto().getId().equals(idPuesto)) {
 
-        actual.primerIngreso(propiedadesCuestionario.getCantidadDeAccesos(),propiedadesCuestionario.getTiempoMaximoActivo(),propiedadesCuestionario.getTiempoMaximoRealizacion());
         ItemCuestionarioValidators.validarItems(actual, items);
 
         List<Bloque> bloque = construirBloques(actual);
@@ -195,7 +194,8 @@ public cuestionarioDto actualizarCuestionario(cuestionarioDtoCreate c, Long id) 
                     .filter(Bloque::isCompletado)
                     .count();
 
-            if (completados == bloque.size()) {actual.setEstado(tipoEstado.COMPLETADO);}
+            if (completados == bloque.size()) {actual.setEstado(tipoEstado.COMPLETADO);
+            CalcularPuntaje(actual);}
             actual.setFechaIntento(LocalDateTime.now());
             Cuestionario actualizado = dao.guardar(actual);
 
@@ -235,8 +235,9 @@ Actualizar su estado interno y devolver si es pertinente
      */
     @Transactional
 public cuestionarioDto obtenerCuestionarioDto(candidatoDtoAuth candidatoDtoAuth) {
-
-   Optional<Cuestionario> actual = obtenerPorClave(candidatoDtoAuth);
+candidatoDtoAuth modificado=new candidatoDtoAuth(candidatoDtoAuth.tipoDocumento(),
+        candidatoDtoAuth.documento(),candidatoDtoAuth.clave().toUpperCase());
+   Optional<Cuestionario> actual = obtenerPorClave(modificado);
 if(actual.isPresent()){
     Cuestionario c=actual.get();
 
@@ -369,11 +370,10 @@ bloques.add(nuevo);}
      * Calculamos los puntajes totales por competencia
      * Guardamos los resultados en una entidad interna del Cuestionario representado
      * con un Map<{@link Competencia}, resultados de punto flotante>     * Con el
-     * @param idCuestionario recibimos el identificador del cuestionario
+
      */
     @Transactional
-    private void CalcularPuntaje(Long idCuestionario) {
-    Cuestionario c = obtenerEntidad(idCuestionario);
+    private void CalcularPuntaje(Cuestionario c) {
     if (c.getEstado().equals(tipoEstado.COMPLETADO)) {
         Map<Factor, List<ItemCuestionario>> factores = obtenerPorFactor(c);
 
@@ -381,7 +381,7 @@ bloques.add(nuevo);}
         Map<Competencia, List<Factor>> competencias = obtenerPorCompetencia(c);
         Map<Competencia, BigDecimal> puntajePorcompetencia = puntajePorCompetencia(competencias, puntajePorfactor);
     c.setPuntajes(puntajePorcompetencia);
-
+return;
     }
 throw new CuestionarioActivoException("El cuestionario aun no ha sido completado");
 }

@@ -1,5 +1,5 @@
 UPDATE puesto_competencia
-SET ponderacion = LEAST(10, GREATEST(6, ponderacion + 4));
+SET ponderacion = LEAST(10, GREATEST(6, ponderacion + 3));
 
 INSERT INTO puesto_competencia (id_puesto, id_competencia, ponderacion)
 VALUES (

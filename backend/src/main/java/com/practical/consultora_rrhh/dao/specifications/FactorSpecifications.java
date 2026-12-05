@@ -21,15 +21,18 @@ public class FactorSpecifications {
 
             List<Predicate> predicados = new ArrayList<>();
             if (TextoUtils.tieneContenido(factor)) {
-                predicados.add(
-                        TextoSpecifications.buscarTexto(cb, root.get("nombre"), factor, true));
+                Predicate nombre=TextoSpecifications.buscarTexto(cb, root.get("nombre"), factor, true);
+                Predicate codigo=TextoSpecifications.buscarTexto(cb, root.get("codigo"), factor, false);
+
+                predicados.add(cb.or(nombre, codigo));
             }
 //---------------------------------COMPETENCIA-----------------------------------------
 
             if (TextoUtils.tieneContenido(competencia)) {
-                predicados.add(
-                        TextoSpecifications.buscarTexto(cb, root.get("competencia").get("nombre"), competencia, true));
-            }
+                Predicate nombre=TextoSpecifications.buscarTexto(cb, root.get("nombre"), competencia, true);
+                Predicate codigo=TextoSpecifications.buscarTexto(cb, root.get("codigo"), competencia, false);
+
+                predicados.add(cb.or(nombre, codigo));}
             return cb.and(predicados.toArray(new Predicate[0]));};}
 
 

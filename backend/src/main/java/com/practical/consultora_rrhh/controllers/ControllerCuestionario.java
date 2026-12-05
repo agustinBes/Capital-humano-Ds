@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -53,10 +54,20 @@ public class ControllerCuestionario implements IcontrollerCuestionario {
 
     @Override
     @PostMapping("/gestion-cuestionarios/candidatos/export")
-    public ResponseEntity<byte[]> exportarCandidatosEvaluados(@RequestBody List<evaluadosDto> datos) throws ErrorExportException {
+    public ResponseEntity<byte[]> exportarCandidatosEvaluados(
+            @RequestBody List<evaluadosDto> datos,
+            @RequestParam("nombrePuesto") String nombrePuesto
+    ) throws ErrorExportException {
         byte[] result=service.exportar(datos);
+        LocalDateTime fecha=LocalDateTime.now();
+       nombrePuesto=nombrePuesto
+                .trim()
+                .replaceAll("[^\\p{L}\\p{N}._-]+", "-")
+                .replaceAll("^-+|-+$", "");
+     
+        String nombreArchivo=fecha.getYear()+"-"+fecha.getMonthValue()+"-"+fecha.getDayOfMonth()+"-"+fecha.getHour()+"-"+fecha.getMinute()+"-"+nombrePuesto+".csv";
         return ResponseEntity.ok()
-                .header("Content-Disposition", "attachment; filename=evaluados.csv")
+                .header("Content-Disposition", "attachment; filename=\"" + nombreArchivo + "\"")
                 .contentType(MediaType.parseMediaType("text/csv ; charset=UTF-8"))
                 .body(result);
     }
@@ -70,10 +81,7 @@ public class ControllerCuestionario implements IcontrollerCuestionario {
     @Override
     public ResponseEntity<cuestionarioDto> preguntaContestadas(@Valid cuestionarioDtoCreate cuestionario, @PathVariable String id) {
         Long identificador = TextoUtils.identificador(id);
-        if(cuestionario.items().size()!=propiedades.getPreguntasPorBloque()){
-            throw new BloqueCompletadoException("Se deben contestar todas las preguntas del bloque", HttpStatus.BAD_REQUEST);
-        }
-cuestionarioDto actual=service.actualizarCuestionario(cuestionario,identificador);
+        cuestionarioDto actual=service.actualizarCuestionario(cuestionario,identificador);
         return ResponseEntity.ok().body(actual);
     }
 

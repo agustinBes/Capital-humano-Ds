@@ -295,7 +295,7 @@ VALUES
      FALSE);
 
 
--- Ponderaciones para las 20 preguntas nuevas, según su escala asociada.
+
 INSERT INTO ponderacion_opcion
 (id_pregunta, id_opcion_respuesta, fila, ponderacion)
 SELECT p.id,
