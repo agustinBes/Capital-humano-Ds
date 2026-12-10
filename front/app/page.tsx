@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import BarraNavegacion from "./components/BarraNavegacion";
-import LoginCDU001 from "./components/LoginCDU001";
-import EvaluarCandidatosCDU025 from "./components/EvaluarCandidatosCDU025";
-import GestionarPuestosCDU008, { Puesto } from "./components/GestionarPuestosCDU008";
-import GestionarCandidatosCDU002, { Candidato } from "./components/GestionarCandidatosCDU002";
-import ImportarCandidatosCDU006 from "./components/ImportarCandidatosCDU006";
+import BarraNavegacion from "/componentes/BarraNavegacion";
+import LoginCDU001 from "./secciones/LoginCDU001";
+import EvaluarCandidatosCDU025 from "./secciones/EvaluarCandidatosCDU025";
+import GestionarPuestosCDU008, { Puesto } from "./secciones/GestionarPuestosCDU008";
+import GestionarCandidatosCDU002, { Candidato } from "./secciones/GestionarCandidatosCDU002";
+import ImportarCandidatosCDU006 from "./secciones/ImportarCandidatosCDU006";
 
 type Seccion = "evaluar" | "puestos" | "candidatos" | "importar";
 
