@@ -1,14 +1,13 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import '../globals.css';
+import { useState } from "react";
 
 export interface Puesto {
   id: number;
   nombre: string;
   area: string;
   descripcion: string;
-  estado: 'Activo' | 'Dado de baja';
+  estado: "Activo" | "Dado de baja";
 }
 
 interface GestionarPuestosProps {
@@ -20,39 +19,44 @@ export default function GestionarPuestosCDU008({
   puestos,
   onActualizarPuestos,
 }: GestionarPuestosProps) {
-  // Estados de búsqueda (CDU008)
-  const [busqueda, setBusqueda] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState<'Todos' | 'Activo' | 'Dado de baja'>('Activo');
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<"Todos" | "Activo" | "Dado de baja">("Activo");
 
-  // Estados para Alta (CDU009) y Modificación (CDU010)
   const [editandoId, setEditandoId] = useState<number | null>(null);
-  const [nombre, setNombre] = useState('');
-  const [area, setArea] = useState('Tecnología');
-  const [descripcion, setDescripcion] = useState('');
+  const [nombre, setNombre] = useState("");
+  const [area, setArea] = useState("Tecnología");
+  const [descripcion, setDescripcion] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const limpiarFormulario = () => {
+    setEditandoId(null);
+    setNombre("");
+    setArea("Tecnología");
+    setDescripcion("");
+  };
 
   const guardarPuesto = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (editandoId !== null) {
-      // CDU010 - Modificar Puesto («include»)
-      onActualizarPuestos(
-        puestos.map((p) =>
-          p.id === editandoId ? { ...p, nombre, area, descripcion } : p
-        )
+      const actualizada = puestos.map((p) =>
+        p.id === editandoId ? { ...p, nombre, area, descripcion } : p
       );
-      setEditandoId(null);
-    } else {
-      // CDU009 - Dar de Alta Puesto («extend»)
-      const nuevo: Puesto = {
-        id: Date.now(),
-        nombre,
-        area,
-        descripcion,
-        estado: 'Activo',
-      };
-      onActualizarPuestos([nuevo, ...puestos]);
+      onActualizarPuestos(actualizada);
+      setAviso(`Puesto "${nombre}" modificado correctamente.`);
+      limpiarFormulario();
+      return;
     }
 
+    const nuevo: Puesto = {
+      id: Date.now(),
+      nombre,
+      area,
+      descripcion,
+      estado: "Activo",
+    };
+    onActualizarPuestos([nuevo, ...puestos]);
+    setAviso(`Puesto "${nombre}" registrado correctamente.`);
     limpiarFormulario();
   };
 
@@ -61,44 +65,43 @@ export default function GestionarPuestosCDU008({
     setNombre(puesto.nombre);
     setArea(puesto.area);
     setDescripcion(puesto.descripcion);
+    setAviso(null);
   };
 
   const darDeBajaPuesto = (id: number) => {
-    // CDU011 - Dar de baja Puesto («extend»)
-    onActualizarPuestos(
-      puestos.map((p) =>
-        p.id === id ? { ...p, estado: 'Dado de baja' } : p
-      )
+    const puestoObjetivo = puestos.find((p) => p.id === id);
+    const actualizada = puestos.map((p) =>
+      p.id === id ? { ...p, estado: "Dado de baja" as const } : p
     );
-  };
-
-  const limpiarFormulario = () => {
-    setEditandoId(null);
-    setNombre('');
-    setArea('Tecnología');
-    setDescripcion('');
+    onActualizarPuestos(actualizada);
+    if (puestoObjetivo) {
+      setAviso(
+        `El puesto "${puestoObjetivo.nombre}" pasó a estado "Dado de baja". Cambiá el filtro a "Dados de baja" o "Todos" para verlo.`
+      );
+    }
   };
 
   const puestosFiltrados = puestos.filter((p) => {
+    const texto = busqueda.toLowerCase();
     const coincideTexto =
-      p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-      p.area.toLowerCase().includes(busqueda.toLowerCase());
-    const coincideEstado = filtroEstado === 'Todos' || p.estado === filtroEstado;
+      p.nombre.toLowerCase().includes(texto) ||
+      p.area.toLowerCase().includes(texto) ||
+      p.descripcion.toLowerCase().includes(texto);
+    const coincideEstado = filtroEstado === "Todos" || p.estado === filtroEstado;
     return coincideTexto && coincideEstado;
   });
 
   return (
     <div className="space-y-8">
-      {/* FORMULARIO ALTA (CDU009) Y MODIFICACIÓN (CDU010) */}
       <section className="border p-6 rounded-xl shadow-sm bg-white">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold text-gray-900">
             {editandoId !== null
-              ? 'Modificar Puesto (CDU010)'
-              : 'Dar de Alta Puesto (CDU009)'}
+              ? "Modificar Puesto (CDU010)"
+              : "Dar de Alta Puesto (CDU009)"}
           </h2>
           <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">
-            {editandoId !== null ? '«include» CDU010' : '«extend» CDU009'}
+            {editandoId !== null ? "«include» CDU010" : "«extend» CDU009"}
           </span>
         </div>
 
@@ -124,6 +127,7 @@ export default function GestionarPuestosCDU008({
                 className="w-full border p-2 rounded text-black bg-white"
               >
                 <option value="Tecnología">Tecnología</option>
+                <option value="Sistemas">Sistemas</option>
                 <option value="Producto">Producto</option>
                 <option value="Recursos Humanos">Recursos Humanos</option>
                 <option value="Comercial">Comercial</option>
@@ -148,7 +152,7 @@ export default function GestionarPuestosCDU008({
               type="submit"
               className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
             >
-              {editandoId !== null ? 'Guardar Cambios' : 'Registrar Puesto'}
+              {editandoId !== null ? "Guardar Cambios" : "Registrar Puesto"}
             </button>
 
             {editandoId !== null && (
@@ -162,9 +166,14 @@ export default function GestionarPuestosCDU008({
             )}
           </div>
         </form>
+
+        {aviso && (
+          <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-900">
+            {aviso}
+          </div>
+        )}
       </section>
 
-      {/* LISTADO Y GESTIÓN (CDU008 + CDU010 + CDU011) */}
       <section className="bg-gray-100 p-5 rounded-xl space-y-4 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-lg text-gray-800">
@@ -186,7 +195,9 @@ export default function GestionarPuestosCDU008({
 
           <select
             value={filtroEstado}
-            onChange={(e) => setFiltroEstado(e.target.value as 'Todos' | 'Activo' | 'Dado de baja')}
+            onChange={(e) =>
+              setFiltroEstado(e.target.value as "Todos" | "Activo" | "Dado de baja")
+            }
             className="border p-2 rounded text-black bg-white"
           >
             <option value="Activo">Solo Activos</option>
@@ -213,9 +224,9 @@ export default function GestionarPuestosCDU008({
                     </span>
                     <span
                       className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                        puesto.estado === 'Activo'
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-red-100 text-red-700'
+                        puesto.estado === "Activo"
+                          ? "bg-green-100 text-green-800"
+                          : "bg-red-100 text-red-700"
                       }`}
                     >
                       {puesto.estado}
@@ -228,7 +239,6 @@ export default function GestionarPuestosCDU008({
                   <p className="text-sm text-gray-600">{puesto.descripcion}</p>
                 </div>
 
-                {/* Acciones CDU010 y CDU011 */}
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -238,7 +248,7 @@ export default function GestionarPuestosCDU008({
                     Modificar (CDU010)
                   </button>
 
-                  {puesto.estado === 'Activo' && (
+                  {puesto.estado === "Activo" && (
                     <button
                       type="button"
                       onClick={() => darDeBajaPuesto(puesto.id)}

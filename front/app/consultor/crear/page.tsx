@@ -1,39 +1,49 @@
+"use client";
 
-'use client'; // Necesario porque usamos interactividad (useState)
+import { useState } from "react";
 
-import { useState } from 'react';
-import '../../globals.css';
+export interface NuevaEncuestaData {
+  titulo: string;
+  preguntas: string[];
+}
 
+interface CrearEncuestaProps {
+  onGuardarEncuesta?: (datos: NuevaEncuestaData) => void;
+}
 
-export default function CrearEncuestaPage() {
-  const [titulo, setTitulo] = useState('');
-  const [preguntas, setPreguntas] = useState<string[]>(['']);
+export default function CrearEncuesta({ onGuardarEncuesta }: CrearEncuestaProps) {
+  const [titulo, setTitulo] = useState("");
+  const [preguntas, setPreguntas] = useState<string[]>([""]);
 
   const agregarPregunta = () => {
-    setPreguntas([...preguntas, '']);
+    setPreguntas((prev) => [...prev, ""]);
   };
 
   const actualizarPregunta = (index: number, texto: string) => {
-    const nuevas = [...preguntas];
-    nuevas[index] = texto;
-    setPreguntas(nuevas);
+    setPreguntas((prev) => {
+      const nuevas = [...prev];
+      nuevas[index] = texto;
+      return nuevas;
+    });
   };
 
   const guardarEncuesta = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log({ titulo, preguntas });
-    alert('Encuesta lista (revisa la consola para ver los datos)');
+    const datos = { titulo, preguntas };
+    console.log(datos);
+    onGuardarEncuesta?.(datos);
+    alert("Encuesta lista (revisa la consola para ver los datos)");
   };
 
   return (
-    <main className="max-w-2xl mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-4">
+    <section className="max-w-2xl mx-auto p-6 bg-white border rounded-xl shadow-sm">
+      <h2 className="text-2xl font-bold mb-4 text-gray-900">
         Panel del Consultor: Nueva Encuesta
-      </h1>
+      </h2>
 
       <form onSubmit={guardarEncuesta} className="space-y-4">
         <div>
-          <label className="block font-medium mb-1">
+          <label className="block font-medium mb-1 text-gray-800">
             Título de la encuesta
           </label>
           <input
@@ -47,7 +57,7 @@ export default function CrearEncuestaPage() {
         </div>
 
         <div className="space-y-2">
-          <label className="block font-medium">Preguntas</label>
+          <label className="block font-medium text-gray-800">Preguntas</label>
           {preguntas.map((pregunta, index) => (
             <input
               key={index}
@@ -78,6 +88,6 @@ export default function CrearEncuestaPage() {
           </button>
         </div>
       </form>
-    </main>
+    </section>
   );
 }

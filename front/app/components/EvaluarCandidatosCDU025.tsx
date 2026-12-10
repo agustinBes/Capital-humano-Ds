@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Candidato } from './GestionarCandidatosCDU002';
-import '../globals.css';
 
 interface EvaluarCandidatosProps {
   candidatos: Candidato[];
