@@ -9,8 +9,10 @@ CREATE TABLE consultor(
     apellido VARCHAR(50) NOT NULL,
     clave VARCHAR(300) NOT NULL);
 INSERT INTO consultor (usuario, nombre, apellido, clave) VALUES
-('JDOE', 'John', 'Doe', '<HASH_JDOE>'),
-('PSISTEMAS', 'profesores', 'sistemas', '<HASH_PSISTEMAS>');
+('JDOE', 'John', 'Doe', 'tGfSZ5LLIkjlOqKexhKmhlJDl1GQBS0WRkckvhjF0q0/xx5mPXHi9TiYOA=='),
+('PSISTEMAS', 'profesores', 'sistemas', 's2alpuqMe/eqvWaCbYlaFvcLAJYEFINkkHjEL7yUY9l2YDFATzL1');
+-- JDOE HOLA MUNDO 1234
+--pSISTEMAS SISTEMASp12
 CREATE TABLE candidato (
     nro_candidato   BIGINT  PRIMARY KEY NOT NULL ,
     fecha_nacimiento DATE,

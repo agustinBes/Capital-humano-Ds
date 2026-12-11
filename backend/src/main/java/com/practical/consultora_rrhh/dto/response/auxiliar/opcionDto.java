@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.dto.response;
 
-import com.practical.consultora_rrhh.dto.request.opcionDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.opcionDtoCreate;
 import com.practical.consultora_rrhh.modelo.clases.Opcion;
 
 /**
