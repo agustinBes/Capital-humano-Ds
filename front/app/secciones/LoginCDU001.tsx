@@ -5,7 +5,11 @@ import { useState } from "react";
 export type RolUsuario = "consultor" | "candidato";
 
 interface LoginProps {
-  onLogin: (usuario: string, rol: RolUsuario) => void;
+  onLogin: (
+    usuario: string,
+    password: string,
+    rol: RolUsuario
+  ) => Promise<void>;
 }
 
 export default function LoginCDU001({ onLogin }: LoginProps) {
@@ -21,7 +25,7 @@ export default function LoginCDU001({ onLogin }: LoginProps) {
     setError("");
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
     if (!usuario.trim() || !password.trim()) {
@@ -34,7 +38,15 @@ export default function LoginCDU001({ onLogin }: LoginProps) {
     }
 
     setError("");
-    onLogin(usuario.trim(), rol);
+    try {
+      await onLogin(usuario.trim(), password, rol);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo iniciar sesión. Intentá nuevamente."
+      );
+    }
   }
 
   return (

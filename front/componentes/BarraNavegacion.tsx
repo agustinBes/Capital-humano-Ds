@@ -28,8 +28,9 @@ export default function BarraNavegacion({
             {!usuarioLogueado ? (
               <Nav.Link as={Link} href="/"> Inicio</Nav.Link>  ) : (
               <>
+                <Nav.Link eventKey="inicio">Inicio</Nav.Link>
                 <Nav.Link eventKey="evaluar">Evaluar Candidatos</Nav.Link>
-                <Nav.Link href="/">Emitir orden de Merito</Nav.Link>
+                <Nav.Link eventKey="inicio">Emitir orden de Merito</Nav.Link>
 
                 <Nav.Link eventKey="importar">Importar Candidatos</Nav.Link>
  <NavDropdown title="Gestores" id="basic-nav-dropdown" >

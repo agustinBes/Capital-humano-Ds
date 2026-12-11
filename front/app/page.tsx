@@ -2,59 +2,28 @@
 
 import { useState } from "react";
 import BarraNavegacion from "/componentes/BarraNavegacion";
-import LoginCDU001 from "./secciones/LoginCDU001";
+import LoginCDU001, { RolUsuario } from "./secciones/LoginCDU001";
 import EvaluarCandidatosCDU025 from "./secciones/EvaluarCandidatosCDU025";
 import GestionarPuestosCDU008, { Puesto } from "./secciones/GestionarPuestosCDU008";
 import GestionarCandidatosCDU002, { Candidato } from "./secciones/GestionarCandidatosCDU002";
 import ImportarCandidatosCDU006 from "./secciones/ImportarCandidatosCDU006";
 
-type Seccion = "evaluar" | "puestos" | "candidatos" | "importar";
+type Seccion = "inicio" | "evaluar" | "puestos" | "candidatos" | "importar";
 
-const CANDIDATOS_INICIALES: Candidato[] = [
-  {
-    id: 1,
-    nombre: "Juan Pérez",
-    dni: "30111222",
-    email: "juan.perez@email.com",
-    puesto: "Desarrollador/a Backend",
-    estado: "Activo",
-  },
-  {
-    id: 2,
-    nombre: "Ana Gómez",
-    dni: "32444555",
-    email: "ana.gomez@email.com",
-    puesto: "Analista Funcional",
-    estado: "Activo",
-  },
-];
-
-const PUESTOS_INICIALES: Puesto[] = [
-  {
-    id: 1,
-    nombre: "Desarrollador Java",
-    area: "Sistemas",
-    descripcion: "Desarrollo backend con Java y Spring Boot",
-    estado: "Activo",
-  },
-  {
-    id: 2,
-    nombre: "Analista RRHH",
-    area: "Recursos Humanos",
-    descripcion: "Selección de perfiles y evaluación de candidatos",
-    estado: "Activo",
-  },
-];
 
 export default function HomePage() {
   const [usuarioLogueado, setUsuarioLogueado] = useState<string | null>(null);
-  const [seccion, setSeccion] = useState<Seccion>("evaluar");
+  const [seccion, setSeccion] = useState<Seccion>("inicio");
 
-  const [candidatos, setCandidatos] = useState<Candidato[]>(CANDIDATOS_INICIALES);
-  const [puestos, setPuestos] = useState<Puesto[]>(PUESTOS_INICIALES);
+  const [candidatos, setCandidatos] = useState<Candidato[]>([]);
+  const [puestos, setPuestos] = useState<Puesto[]>([]);
 
   function manejarCambiarSeccion(nuevaSeccion: string) {
     const normalizada = nuevaSeccion.toLowerCase();
+    if (normalizada === "inicio") {
+      setSeccion("inicio");
+      return;
+    }
     if (normalizada === "gestionarcandidatos" || normalizada === "candidatos") {
       setSeccion("candidatos");
       return;
@@ -70,12 +39,56 @@ export default function HomePage() {
     setSeccion("evaluar");
   }
 
-  function manejarLogin(usuario: string) {
+  async function manejarLogin(
+    usuario: string,
+    password: string,
+    rol: RolUsuario
+  ) {
+    if (rol !== "consultor") {
+      throw new Error("La autenticación de candidatos todavía no está conectada.");
+    }
+
+    let response: Response;
+    try {
+      response = await fetch("http://localhost:8080/login/consultor/auth", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          nombreUsuario: usuario,
+          contraseña: password,
+        }),
+      });
+    } catch (error) {
+      if (error instanceof TypeError) {
+        throw new Error("No se pudo conectar con el backend en http://localhost:8080.");
+      }
+      throw error;
+    }
+
+    if (!response.ok) {
+      throw new Error(`No se pudo iniciar sesión (HTTP ${response.status}).`);
+    }
+
+    const data: unknown = await response.json();
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("token" in data) ||
+      typeof data.token !== "string" ||
+      !data.token
+    ) {
+      throw new Error("El backend devolvió una respuesta de autenticación inválida.");
+    }
+
+    localStorage.setItem("token", data.token);
     setUsuarioLogueado(usuario);
-    setSeccion("evaluar");
+    setSeccion("inicio");
   }
 
   function manejarLogout() {
+    localStorage.removeItem("token");
     setUsuarioLogueado(null);
   }
 
@@ -107,6 +120,50 @@ export default function HomePage() {
           <LoginCDU001 onLogin={manejarLogin} />
         ) : (
           <>
+            {seccion === "inicio" && (
+              <section className="mx-auto max-w-5xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm md:p-12">
+                <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
+                  Panel de gestión
+                </span>
+                <h1 className="mt-5 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
+                  ¡Bienvenido/a, {usuarioLogueado}!
+                </h1>
+                <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">
+                  Nos alegra tenerte aquí. Desde este espacio podrás organizar
+                  información, acompañar procesos de selección y consultar las
+                  herramientas disponibles para tu equipo.
+                </p>
+
+                <div className="mt-8 grid gap-5 md:grid-cols-2">
+                  <article className="rounded-xl bg-slate-50 p-5">
+                    <h2 className="font-semibold text-slate-900">
+                      Tu espacio de trabajo
+                    </h2>
+                    <p className="mt-2 leading-7 text-slate-600">
+                      Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+                      Integer vitae justo nec urna facilisis tincidunt. Sed
+                      ullamcorper, lectus at interdum blandit, erat lacus
+                      pellentesque lorem, vitae posuere nisl arcu at mi.
+                    </p>
+                  </article>
+                  <article className="rounded-xl bg-slate-50 p-5">
+                    <h2 className="font-semibold text-slate-900">
+                      Gestión y seguimiento
+                    </h2>
+                    <p className="mt-2 leading-7 text-slate-600">
+                      Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+                      Praesent commodo, sapien non cursus dictum, justo sem
+                      feugiat nibh, sed tempor augue neque sit amet erat.
+                    </p>
+                  </article>
+                </div>
+
+                <p className="mt-8 border-t border-slate-200 pt-5 text-sm text-slate-500">
+                  Seleccioná una sección del menú superior para comenzar.
+                </p>
+              </section>
+            )}
+
             {seccion === "evaluar" && (
               <EvaluarCandidatosCDU025
                 candidatos={candidatos}
