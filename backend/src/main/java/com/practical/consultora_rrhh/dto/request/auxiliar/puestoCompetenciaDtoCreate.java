@@ -1,9 +1,7 @@
-package com.practical.consultora_rrhh.dto.request;
+package com.practical.consultora_rrhh.dto.request.auxiliar;
 
 import com.practical.consultora_rrhh.modelo.clases.Competencia;
 import com.practical.consultora_rrhh.modelo.clases.Puesto;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
 /**

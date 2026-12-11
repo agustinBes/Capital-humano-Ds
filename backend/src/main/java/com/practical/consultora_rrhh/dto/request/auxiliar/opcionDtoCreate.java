@@ -1,6 +1,5 @@
-package com.practical.consultora_rrhh.dto.request;
+package com.practical.consultora_rrhh.dto.request.auxiliar;
 
-import com.practical.consultora_rrhh.modelo.clases.Opcion;
 import jakarta.validation.constraints.*;
 
 /**

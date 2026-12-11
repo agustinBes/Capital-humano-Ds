@@ -2,7 +2,7 @@ package com.practical.consultora_rrhh.services;
 
 import com.practical.consultora_rrhh.dto.FiltrosBusqueda.puestoFiltrosDto;
 import com.practical.consultora_rrhh.dto.request.auditoriaDtoCreate;
-import com.practical.consultora_rrhh.dto.request.puestoCompetenciaDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.puestoCompetenciaDtoCreate;
 import com.practical.consultora_rrhh.dto.request.puestoDtoCreate;
 import com.practical.consultora_rrhh.dto.response.puestoDto;
 import com.practical.consultora_rrhh.excepciones.genericas.ColeccionNotFoundException;
@@ -14,7 +14,6 @@ import com.practical.consultora_rrhh.interfaces.dao.IpuestoCompetenciaDao;
 import com.practical.consultora_rrhh.interfaces.services.IserviceAuditoria;
 import com.practical.consultora_rrhh.interfaces.services.IservicePuesto;
 import com.practical.consultora_rrhh.modelo.clases.Competencia;
-import com.practical.consultora_rrhh.modelo.clases.Factor;
 import com.practical.consultora_rrhh.modelo.clases.Puesto;
 import com.practical.consultora_rrhh.modelo.clases.PuestoCompetencia;
 import com.practical.consultora_rrhh.modelo.enums.tipoAuditoria;

@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.dto.response;
 
-import com.practical.consultora_rrhh.modelo.clases.Opcion;
+import com.practical.consultora_rrhh.dto.response.auxiliar.opcionDto;
 import com.practical.consultora_rrhh.modelo.clases.OpcionRespuesta;
 
 import java.util.List;

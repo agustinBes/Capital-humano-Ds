@@ -1,8 +1,8 @@
 package com.practical.consultora_rrhh.services;
 
-import com.practical.consultora_rrhh.dto.request.candidatoDtoAuth;
+import com.practical.consultora_rrhh.dto.request.auth.candidatoDtoAuth;
 import com.practical.consultora_rrhh.dto.request.cuestionarioDtoCreate;
-import com.practical.consultora_rrhh.dto.request.itemCuestionarioDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.itemCuestionarioDtoCreate;
 import com.practical.consultora_rrhh.dto.response.cuestionarioDto;
 import com.practical.consultora_rrhh.dto.response.evaluadosDto;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.CuestionarioActivoException;
@@ -233,18 +233,15 @@ public cuestionarioDto actualizarCuestionario(cuestionarioDtoCreate c, Long id) 
      * Recuperar un cuestionario con las credenciales de accedo del candidato {@link candidatoDtoAuth}
 Actualizar su estado interno y devolver si es pertinente
      */
-    @Transactional
+
 public cuestionarioDto obtenerCuestionarioDto(candidatoDtoAuth candidatoDtoAuth) {
 candidatoDtoAuth modificado=new candidatoDtoAuth(candidatoDtoAuth.tipoDocumento(),
         candidatoDtoAuth.documento(),candidatoDtoAuth.clave().toUpperCase());
    Optional<Cuestionario> actual = obtenerPorClave(modificado);
 if(actual.isPresent()){
     Cuestionario c=actual.get();
-
-    c.primerIngreso(propiedadesCuestionario.getCantidadDeAccesos(),
-propiedadesCuestionario.getTiempoMaximoActivo(),propiedadesCuestionario.getTiempoMaximoRealizacion());
-
-    List<Bloque> bloques = construirBloques(c);
+c=registrarIntento(c);
+      List<Bloque> bloques = construirBloques(c);
 tipoEstado estado=c.getEstado();
      switch (estado) {
         case EN_PROCESO -> {
@@ -269,8 +266,12 @@ tipoEstado estado=c.getEstado();
 }
 throw new CuestionarioException("No se encontró el cuestionario", HttpStatus.NOT_FOUND);
     }
-
-
+@Transactional
+public Cuestionario registrarIntento(Cuestionario c){
+    c.primerIngreso(propiedadesCuestionario.getCantidadDeAccesos(),
+            propiedadesCuestionario.getTiempoMaximoActivo(),propiedadesCuestionario.getTiempoMaximoRealizacion());
+return dao.guardar(c);
+}
     //--------------------------------------------------------------------------
     private List<PuestoCompetencia> obtenerPorPuesto(Long idPuesto){
         return  puestoMediator.obtenerPorPuesto(idPuesto);}

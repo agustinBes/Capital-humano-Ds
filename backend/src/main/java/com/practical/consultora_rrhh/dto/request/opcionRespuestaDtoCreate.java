@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.dto.request;
 
-import com.practical.consultora_rrhh.modelo.clases.OpcionRespuesta;
+import com.practical.consultora_rrhh.dto.request.auxiliar.opcionDtoCreate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 

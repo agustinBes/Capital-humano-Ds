@@ -27,7 +27,7 @@ import java.util.List;
  */
 @Controller
 @RestController
-@RequestMapping("/puestos")
+@RequestMapping("/gestionar-puestos")
 
 public class ControllerPuesto implements IcontrollerPuesto {
     private final IservicePuesto service;

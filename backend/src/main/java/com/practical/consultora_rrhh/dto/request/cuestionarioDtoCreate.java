@@ -1,8 +1,8 @@
 package com.practical.consultora_rrhh.dto.request;
 
+import com.practical.consultora_rrhh.dto.request.auxiliar.itemCuestionarioDtoCreate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import org.springframework.beans.factory.annotation.Value;
 
 import java.util.List;
 

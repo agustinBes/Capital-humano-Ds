@@ -2,17 +2,14 @@ package com.practical.consultora_rrhh.controllers;
 
 import com.practical.consultora_rrhh.Util.TextoUtils;
 import com.practical.consultora_rrhh.dto.FiltrosBusqueda.candidatoFiltrosDto;
-import com.practical.consultora_rrhh.dto.request.candidatoDtoAuth;
-import com.practical.consultora_rrhh.dto.request.candidatoDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.candidatoDtoCreate;
 import com.practical.consultora_rrhh.dto.response.candidatoDto;
-import com.practical.consultora_rrhh.dto.response.cuestionarioDto;
 import com.practical.consultora_rrhh.excepciones.genericas.CorruptFileException;
 
 import com.practical.consultora_rrhh.interfaces.auxiliares.Iconsultor;
 import com.practical.consultora_rrhh.interfaces.controllers.IcontrollerCandidato;
 import com.practical.consultora_rrhh.interfaces.repositorio.archivoRepository;
 import com.practical.consultora_rrhh.interfaces.services.IserviceCandidato;
-import com.practical.consultora_rrhh.interfaces.services.IserviceCuestionario;
 import com.practical.consultora_rrhh.modelo.clases.Consultor;
 import com.practical.consultora_rrhh.modelo.clases.HistorialArchivo;
 import jakarta.annotation.PostConstruct;
@@ -55,16 +52,14 @@ private List<HistorialArchivo> archivosImportados=new ArrayList<>();
     private final IserviceCandidato service;
     private final Iconsultor iconsultor;
 private final archivoRepository repositorio;
-private final IserviceCuestionario  serviceCuestionario;
 private final    ClassPathResource resource = new ClassPathResource("candidatos.csv");
     @PostConstruct
     public void init(){
         archivosImportados=repositorio.findAll();    }
-    public ControllerCandidatos(IserviceCandidato s, Iconsultor iconsultor, archivoRepository repositorio, IserviceCuestionario serviceCuestionario) {
+    public ControllerCandidatos(IserviceCandidato s, Iconsultor iconsultor, archivoRepository repositorio) {
         this.service = s;
         this.iconsultor = iconsultor;
         this.repositorio = repositorio;
-        this.serviceCuestionario = serviceCuestionario;
     }
 
     /**
@@ -161,16 +156,7 @@ private final    ClassPathResource resource = new ClassPathResource("candidatos.
         throw new UnsupportedOperationException();
     }
 
-    /**
-     * Peticion para acceder al sistema por parte de un candidato. Consultar los campos requeridos en {@link candidatoDtoAuth}
-    Rama alternativa del CU1 de autenticar usuario
-     */
-    @Override
-    @PostMapping ("/candidato/auth")
-    public ResponseEntity<cuestionarioDto> autenticarCandidato(candidatoDtoAuth candidatoDtoAuth) {
-        cuestionarioDto cuestionario=serviceCuestionario.obtenerCuestionarioDto(candidatoDtoAuth);
-return ResponseEntity.ok(cuestionario);
-    }
+
 
     /**
      * Operacion no soportada en esta version del sistema

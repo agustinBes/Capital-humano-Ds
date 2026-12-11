@@ -88,7 +88,7 @@ public class ControllerCuestionario implements IcontrollerCuestionario {
     /**
      * Listar todos los cuestionarios
      */
-    @GetMapping("/cuestionarios/list")
+    @GetMapping("/gestion-cuestionarios/cuestionarios/list")
     public  ResponseEntity<List<cuestionarioDto>> obtenerCuestionarios(){
        List<cuestionarioDto> lista= service.obtenerCuestionarios();
     return ResponseEntity.ok().body(lista);

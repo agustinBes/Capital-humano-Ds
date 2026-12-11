@@ -3,7 +3,7 @@ package com.practical.consultora_rrhh.services;
 import com.practical.consultora_rrhh.Util.TextoUtils;
 import com.practical.consultora_rrhh.dto.request.auditoriaDtoCreate;
 import com.practical.consultora_rrhh.dto.request.opcionRespuestaDtoCreate;
-import com.practical.consultora_rrhh.dto.response.opcionDto;
+import com.practical.consultora_rrhh.dto.response.auxiliar.opcionDto;
 import com.practical.consultora_rrhh.dto.response.opcionRespuestaDto;
 import com.practical.consultora_rrhh.excepciones.genericas.*;
 import com.practical.consultora_rrhh.interfaces.dao.IOpcionRespuestaDao;
@@ -19,7 +19,6 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
 
 /**

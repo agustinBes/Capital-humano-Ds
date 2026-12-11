@@ -26,7 +26,7 @@ import java.util.List;
  */
 @Controller
 @RestController
-@RequestMapping("/factores")
+@RequestMapping("/gestionar-factores")
 
 public class ControllerFactor implements IcontrollerFactor {
     private final IserviceFactor service;

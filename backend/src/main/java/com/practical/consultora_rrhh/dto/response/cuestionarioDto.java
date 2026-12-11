@@ -1,5 +1,6 @@
 package com.practical.consultora_rrhh.dto.response;
 
+import com.practical.consultora_rrhh.dto.response.auxiliar.bloqueDto;
 import com.practical.consultora_rrhh.modelo.clases.Bloque;
 import com.practical.consultora_rrhh.modelo.clases.Cuestionario;
 

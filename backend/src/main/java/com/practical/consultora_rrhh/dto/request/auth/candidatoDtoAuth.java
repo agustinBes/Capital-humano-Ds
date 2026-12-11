@@ -1,4 +1,4 @@
-package com.practical.consultora_rrhh.dto.request;
+package com.practical.consultora_rrhh.dto.request.auth;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;

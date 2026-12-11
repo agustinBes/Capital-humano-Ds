@@ -3,6 +3,7 @@ package com.practical.consultora_rrhh.controllers;
 import com.practical.consultora_rrhh.dto.response.auditoriaDto;
 import com.practical.consultora_rrhh.services.ServiceAuditoria;
 import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.List;
  * @author Besigniano Agustin
  * @since  1.0
  */
-
+@Controller
 @RestController
 @RequestMapping("/auditorias")
 public class ControllerAuditoria {

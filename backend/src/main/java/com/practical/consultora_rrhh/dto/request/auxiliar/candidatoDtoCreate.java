@@ -1,7 +1,4 @@
-package com.practical.consultora_rrhh.dto.request;
-
-import com.practical.consultora_rrhh.modelo.enums.tipoDocumento;
-import jakarta.validation.constraints.NotNull;
+package com.practical.consultora_rrhh.dto.request.auxiliar;
 
 public record candidatoDtoCreate() {
 }

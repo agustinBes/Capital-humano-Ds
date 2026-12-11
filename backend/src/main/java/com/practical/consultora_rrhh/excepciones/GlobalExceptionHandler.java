@@ -1,6 +1,7 @@
 package com.practical.consultora_rrhh.excepciones;
 
 import com.fasterxml.jackson.databind.RuntimeJsonMappingException;
+import com.practical.consultora_rrhh.excepciones.especializadas.atributos.CredencialException;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.CuestionarioActivoException;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.SumaPonderacionesInvalidException;
 import com.practical.consultora_rrhh.excepciones.genericas.*;
@@ -178,5 +179,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ServicioIaException.class)
     public ResponseEntity<Map<String, Object>> manejarServicioIa(ServicioIaException e) {
         return respuesta(HttpStatus.REQUEST_TIMEOUT, e.getMessage());
+    }
+    @ExceptionHandler(CredencialException.class)
+    public ResponseEntity<Map<String, Object>> manejarCredencial(CredencialException e) {
+        return respuesta(e.getStatus(), e.getMessage());
     }
 }

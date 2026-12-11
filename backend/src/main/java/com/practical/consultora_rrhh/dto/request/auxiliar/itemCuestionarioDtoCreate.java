@@ -1,8 +1,7 @@
-package com.practical.consultora_rrhh.dto.request;
+package com.practical.consultora_rrhh.dto.request.auxiliar;
 
 import com.practical.consultora_rrhh.modelo.clases.ItemCuestionario;
 import com.practical.consultora_rrhh.modelo.clases.Opcion;
-import com.practical.consultora_rrhh.modelo.clases.Pregunta;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;

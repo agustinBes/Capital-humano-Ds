@@ -1,4 +1,4 @@
-package com.practical.consultora_rrhh.dto.response;
+package com.practical.consultora_rrhh.dto.response.auxiliar;
 
 import com.practical.consultora_rrhh.modelo.clases.ItemCuestionario;
 
