@@ -90,7 +90,9 @@ public void actualizarEstados(){
     cuestionarios.forEach(cuestionario->{ cuestionario.validarEstadoGeneral(
 propiedadesCuestionario.getTiempoMaximoActivo(),
 propiedadesCuestionario.getTiempoMaximoRealizacion(),
-propiedadesCuestionario.getCantidadDeAccesos());});
+propiedadesCuestionario.getCantidadDeAccesos());
+    });
+    dao.guardarTodos(cuestionarios);
 }
   //---------------------------------LISTAR---------------------------------
 //--------------------------------------------------------------------------
