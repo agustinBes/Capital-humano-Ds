@@ -1,9 +1,8 @@
 package com.practical.consultora_rrhh.dao;
 
-import com.practical.consultora_rrhh.dto.request.candidatoDtoAuth;
+import com.practical.consultora_rrhh.dto.request.auth.candidatoDtoAuth;
 import com.practical.consultora_rrhh.interfaces.dao.IcuestionarioDao;
 import com.practical.consultora_rrhh.interfaces.repositorio.cuestionarioRepository;
-import com.practical.consultora_rrhh.modelo.clases.Competencia;
 import com.practical.consultora_rrhh.modelo.clases.Cuestionario;
 import com.practical.consultora_rrhh.modelo.enums.tipoDocumento;
 import com.practical.consultora_rrhh.modelo.enums.tipoEstado;

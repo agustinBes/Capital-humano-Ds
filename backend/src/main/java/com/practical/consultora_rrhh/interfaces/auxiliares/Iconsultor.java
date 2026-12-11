@@ -1,5 +1,7 @@
 package com.practical.consultora_rrhh.interfaces.auxiliares;
 
+import com.practical.consultora_rrhh.dto.request.auth.consultorDtoAuth;
+import com.practical.consultora_rrhh.dto.response.auxiliar.consultorDto;
 import com.practical.consultora_rrhh.modelo.clases.Consultor;
 
 /**
@@ -8,5 +10,5 @@ import com.practical.consultora_rrhh.modelo.clases.Consultor;
 public interface Iconsultor {
 
     Consultor obtenerConsultor(Long id);
-   default Consultor obtenerConsultor(String usuario){return  null;};
+consultorDto autenticarConsultor(consultorDtoAuth dto);
 }

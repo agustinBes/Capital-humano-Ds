@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.interfaces.services;
 
-import com.practical.consultora_rrhh.dto.request.candidatoDtoAuth;
+import com.practical.consultora_rrhh.dto.request.auth.candidatoDtoAuth;
 import com.practical.consultora_rrhh.dto.request.cuestionarioDtoCreate;
 import com.practical.consultora_rrhh.dto.response.cuestionarioDto;
 import com.practical.consultora_rrhh.dto.response.evaluadosDto;

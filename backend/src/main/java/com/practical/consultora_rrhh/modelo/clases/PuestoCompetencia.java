@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.modelo.clases;
 
-import com.practical.consultora_rrhh.dto.request.puestoCompetenciaDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.puestoCompetenciaDtoCreate;
 import com.practical.consultora_rrhh.modelo.id.PuestoCompetenciaId;
 import jakarta.persistence.*;
 import lombok.*;

@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.interfaces.auxiliares;
 
-import com.practical.consultora_rrhh.dto.request.candidatoDtoAuth;
+import com.practical.consultora_rrhh.dto.request.auth.candidatoDtoAuth;
 import com.practical.consultora_rrhh.modelo.clases.Cuestionario;
 
 import java.util.List;

@@ -1,10 +1,9 @@
 package com.practical.consultora_rrhh.modelo.clases;
 
-import com.practical.consultora_rrhh.dto.request.opcionDtoCreate;
-import com.practical.consultora_rrhh.dto.response.opcionDto;
+import com.practical.consultora_rrhh.dto.request.auxiliar.opcionDtoCreate;
+import com.practical.consultora_rrhh.dto.response.auxiliar.opcionDto;
 import com.practical.consultora_rrhh.modelo.id.OpcionId;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;

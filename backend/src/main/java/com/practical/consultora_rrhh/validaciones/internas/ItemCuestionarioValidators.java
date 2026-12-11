@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.validaciones.internas;
 
-import com.practical.consultora_rrhh.dto.request.itemCuestionarioDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.itemCuestionarioDtoCreate;
 import com.practical.consultora_rrhh.dto.itemCuestionarioDtoCreateItems;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.BloqueCompletadoException;
 import com.practical.consultora_rrhh.excepciones.genericas.IntegridadComprometidaException;

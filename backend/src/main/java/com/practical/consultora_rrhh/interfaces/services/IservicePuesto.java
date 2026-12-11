@@ -1,7 +1,7 @@
 package com.practical.consultora_rrhh.interfaces.services;
 
 import com.practical.consultora_rrhh.dto.FiltrosBusqueda.puestoFiltrosDto;
-import com.practical.consultora_rrhh.dto.request.puestoCompetenciaDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.puestoCompetenciaDtoCreate;
 import com.practical.consultora_rrhh.dto.request.puestoDtoCreate;
 import com.practical.consultora_rrhh.dto.response.puestoDto;
 import com.practical.consultora_rrhh.interfaces.auxiliares.IcompetenciaEnUso;

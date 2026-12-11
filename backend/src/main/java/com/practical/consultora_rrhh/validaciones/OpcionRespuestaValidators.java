@@ -1,9 +1,9 @@
 package com.practical.consultora_rrhh.validaciones;
 
 import com.practical.consultora_rrhh.Util.TextoUtils;
-import com.practical.consultora_rrhh.dto.request.opcionDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.opcionDtoCreate;
 import com.practical.consultora_rrhh.dto.request.opcionRespuestaDtoCreate;
-import com.practical.consultora_rrhh.dto.response.opcionDto;
+import com.practical.consultora_rrhh.dto.response.auxiliar.opcionDto;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.CantidadOpcionesInvalidException;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.DescripcionDuplicadaException;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.OrdenNoConsecutivoException;

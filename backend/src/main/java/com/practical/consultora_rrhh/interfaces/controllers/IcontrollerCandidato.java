@@ -1,15 +1,8 @@
 package com.practical.consultora_rrhh.interfaces.controllers;
 
-import com.practical.consultora_rrhh.dto.request.candidatoDtoAuth;
-import com.practical.consultora_rrhh.dto.request.candidatoDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.candidatoDtoCreate;
 import com.practical.consultora_rrhh.dto.response.candidatoDto;
-import com.practical.consultora_rrhh.dto.response.cuestionarioDto;
 import com.practical.consultora_rrhh.interfaces.genericos.IControllerCRUD;
-import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 
 /**
  * Interfaz que hereda de las operaciones genericas de insercion,actualizacion
@@ -21,7 +14,5 @@ import org.springframework.web.bind.annotation.RequestBody;
  */
 public interface IcontrollerCandidato extends IControllerCRUD<candidatoDto, candidatoDtoCreate> {
 
-    
-    @PostMapping ("/candidato/auth")
-    ResponseEntity<cuestionarioDto> autenticarCandidato(@Valid @RequestBody candidatoDtoAuth candidatoDto);
+
 }

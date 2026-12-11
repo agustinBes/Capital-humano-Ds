@@ -1,7 +1,7 @@
 package com.practical.consultora_rrhh.validaciones.internas;
 
 import com.practical.consultora_rrhh.Util.TextoUtils;
-import com.practical.consultora_rrhh.dto.request.opcionDtoCreate;
+import com.practical.consultora_rrhh.dto.request.auxiliar.opcionDtoCreate;
 import com.practical.consultora_rrhh.excepciones.especializadas.atributos.CantidadOpcionesInvalidException;
 import org.springframework.stereotype.Service;
 /**

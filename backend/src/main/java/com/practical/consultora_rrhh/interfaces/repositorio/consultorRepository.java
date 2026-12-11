@@ -15,7 +15,6 @@ import java.util.Optional;
 @Repository
 public interface consultorRepository extends JpaRepository<Consultor,Long> {
 
-   boolean existsByUsuarioAndClave(String nombre,String clave);
 
    Optional<Consultor> findByUsuario(String texto);
 }

@@ -1,6 +1,6 @@
 package com.practical.consultora_rrhh.dao;
 
-import com.practical.consultora_rrhh.dto.response.opcionDto;
+import com.practical.consultora_rrhh.dto.response.auxiliar.opcionDto;
 import com.practical.consultora_rrhh.interfaces.dao.IOpcionRespuestaDao;
 import com.practical.consultora_rrhh.modelo.clases.Opcion;
 import com.practical.consultora_rrhh.modelo.clases.OpcionRespuesta;
