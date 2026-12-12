@@ -72,8 +72,43 @@ export default function HeroGenerar({
       id: 'evaluar',
       codigo: 'CDU025',
       titulo: '4. Evaluar a Candidatos',
-      descripcion: 'Asigná y completá las evaluaciones correspondientes a cada postulante.',
+      descripcion:
+        'Asigná y completá las evaluaciones correspondientes a cada postulante.',
       icono: '📋',
+    },
+    {
+      id: 'competencias',
+      codigo: 'CDU013',
+      titulo: '5. Dar de Alta Competencia',
+      descripcion: 'Registrá competencias laborales en el catálogo del sistema.',
+      icono: '🎯',
+    },
+    {
+      id: 'factores',
+      codigo: 'CDU017',
+      titulo: '6. Dar de Alta Factor',
+      descripcion: 'Definí factores asociados a cada competencia y su orden.',
+      icono: '📊',
+    },
+    {
+      id: 'preguntas',
+      codigo: 'CDU020',
+      titulo: '7. Gestionar Preguntas',
+      descripcion: 'Buscá, creá, modificá y dá de baja preguntas ponderadas.',
+      icono: '❓',
+      subCasos: [
+        'CDU021 - Dar de Alta',
+        'CDU022 - Modificar',
+        'CDU023 - Dar de baja',
+      ],
+    },
+    {
+      id: 'ordenMerito',
+      codigo: 'CDU028',
+      titulo: '8. Emitir Orden de mérito',
+      descripcion:
+        'Consultá el ranking por puesto y evaluación e imprimí el reporte.',
+      icono: '🏆',
     },
   ];
 
@@ -171,7 +206,7 @@ export default function HeroGenerar({
       <div
         className={
           estaAutenticado && rolActivo === 'Consultor'
-            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5'
+            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5'
             : 'max-w-md mx-auto'
         }
       >

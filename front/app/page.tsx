@@ -1,15 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import BarraNavegacion from "/componentes/BarraNavegacion";
+import BarraNavegacion from "../componentes/BarraNavegacion";
 import LoginCDU001, { RolUsuario } from "./secciones/LoginCDU001";
 import EvaluarCandidatosCDU025 from "./secciones/EvaluarCandidatosCDU025";
+import EmitirOrdenMeritoCDU028 from "./secciones/EmitirOrdenMeritoCDU028";
+import GestionarOpcionesRespuestaCDU024 from "./secciones/GestionarOpcionesRespuestaCDU024";
+import type { OpcionRespuestaGestion } from "./secciones/GestionarOpcionesRespuestaCDU024";
 import GestionarPuestosCDU008, { Puesto } from "./secciones/GestionarPuestosCDU008";
 import GestionarCandidatosCDU002, { Candidato } from "./secciones/GestionarCandidatosCDU002";
 import ImportarCandidatosCDU006 from "./secciones/ImportarCandidatosCDU006";
 import DarDeAltaFactorCDU017, { Factor } from "./secciones/DarDeAltaFactorCDU017";
 import DarDeAltaCompetenciaCDU013, { Competencia } from "./secciones/DarDeAltaCompetenciaCDU013";
-import GestionarPreguntasCDU020, { Pregunta } from "./secciones/GestionarPreguntasCDU020";
+import GestionarPreguntasCDU020, {
+  GRUPOS_OPCIONES_DEFECTO,
+  Pregunta,
+} from "./secciones/GestionarPreguntasCDU020";
 
 type Seccion =
   | "inicio"
@@ -19,8 +25,19 @@ type Seccion =
   | "importar"
   | "factores"
   | "preguntas"
-  | "competencias";
+  | "competencias"
+  | "ordenMerito"
+  | "opcionesRespuesta";
 
+const OPCIONES_RESPUESTA_INICIALES: OpcionRespuestaGestion[] =
+  GRUPOS_OPCIONES_DEFECTO.map((grupo) => ({
+    ...grupo,
+    descripcion:
+      grupo.id === "ESCALA_FRECUENCIA"
+        ? "MIDE LA FRECUENCIA DE UNA CONDUCTA"
+        : "MIDE EL GRADO DE ACUERDO",
+    estado: "Activa",
+  }));
 
 export default function HomePage() {
   const [usuarioLogueado, setUsuarioLogueado] = useState<string | null>(null);
@@ -31,6 +48,9 @@ export default function HomePage() {
   const [factores, setFactores] = useState<Factor[]>([]);
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [preguntas, setPreguntas] = useState<Pregunta[]>([]);
+  const [opcionesRespuesta, setOpcionesRespuesta] = useState<
+    OpcionRespuestaGestion[]
+  >(OPCIONES_RESPUESTA_INICIALES);
 
   function manejarCambiarSeccion(nuevaSeccion: string) {
     const normalizada = nuevaSeccion.toLowerCase();
@@ -60,6 +80,14 @@ export default function HomePage() {
     }
     if (normalizada === "importar") {
       setSeccion("importar");
+      return;
+    }
+    if (normalizada === "ordenmerito") {
+      setSeccion("ordenMerito");
+      return;
+    }
+    if (normalizada === "opcionesrespuesta") {
+      setSeccion("opcionesRespuesta");
       return;
     }
     setSeccion("evaluar");
@@ -197,6 +225,14 @@ export default function HomePage() {
               />
             )}
 
+            {seccion === "ordenMerito" && (
+              <EmitirOrdenMeritoCDU028
+                puestos={puestos}
+                candidatos={candidatos}
+                onSalir={() => setSeccion("inicio")}
+              />
+            )}
+
             {seccion === "puestos" && (
               <GestionarPuestosCDU008
                 puestos={puestos}
@@ -226,7 +262,21 @@ export default function HomePage() {
                 preguntas={preguntas}
                 competencias={competencias}
                 factores={factores}
+                opcionesCargadas={opcionesRespuesta.some(
+                  (opcion) => opcion.estado === "Activa"
+                )}
+                gruposOpciones={opcionesRespuesta.filter(
+                  (opcion) => opcion.estado === "Activa"
+                )}
                 onActualizarPreguntas={setPreguntas}
+                onSalir={() => setSeccion("inicio")}
+              />
+            )}
+
+            {seccion === "opcionesRespuesta" && (
+              <GestionarOpcionesRespuestaCDU024
+                opcionesRespuesta={opcionesRespuesta}
+                onActualizarOpcionesRespuesta={setOpcionesRespuesta}
                 onSalir={() => setSeccion("inicio")}
               />
             )}

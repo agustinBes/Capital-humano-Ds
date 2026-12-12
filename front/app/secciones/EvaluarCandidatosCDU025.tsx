@@ -1,118 +1,741 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Candidato } from './GestionarCandidatosCDU002';
+import { useState } from "react";
+import { Candidato } from "./GestionarCandidatosCDU002";
+import type { Puesto } from "./GestionarPuestosCDU008";
+import type { Competencia } from "./DarDeAltaCompetenciaCDU013";
+import type { Factor } from "./DarDeAltaFactorCDU017";
+import type { Pregunta } from "./GestionarPreguntasCDU020";
+
+export interface CuestionarioGeneradoCDU025 {
+  candidatoId: number;
+  apellido: string;
+  nombre: string;
+  tipoDocumento: string;
+  nroDocumento: string;
+  claveIngreso: string;
+  puestoId: number;
+  estado: "activo";
+  modeloSnapshot: string;
+}
 
 interface EvaluarCandidatosProps {
   candidatos: Candidato[];
-  onGuardarEvaluacion: (
+  puestos?: Puesto[];
+  competencias?: Competencia[];
+  factores?: Factor[];
+  preguntas?: Pregunta[];
+  candidatosConCuestionarioActivo?: number[];
+  onGuardarEvaluacion?: (
     candidatoId: number,
     puntaje: number,
     observaciones: string
   ) => void;
+  onEvaluacionGenerada?: (items: CuestionarioGeneradoCDU025[]) => void;
+  onSalir?: () => void;
+}
+
+function separarApellidoNombre(nombreCompleto: string): {
+  apellido: string;
+  nombre: string;
+} {
+  const partes = nombreCompleto.trim().split(/\s+/).filter(Boolean);
+  if (partes.length <= 1) {
+    return {
+      apellido: (partes[0] ?? "").toUpperCase(),
+      nombre: "",
+    };
+  }
+  return {
+    apellido: partes[partes.length - 1].toUpperCase(),
+    nombre: partes.slice(0, -1).join(" ").toUpperCase(),
+  };
+}
+
+function generarClave8(): string {
+  const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const digitos = "23456789";
+  const todos = letras + digitos;
+  const chars = [
+    letras[Math.floor(Math.random() * letras.length)],
+    digitos[Math.floor(Math.random() * digitos.length)],
+  ];
+  while (chars.length < 8) {
+    chars.push(todos[Math.floor(Math.random() * todos.length)]);
+  }
+  return chars.sort(() => Math.random() - 0.5).join("");
+}
+
+function nombreArchivoXls(nombreFuncion: string): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const limpio = nombreFuncion
+    .trim()
+    .replace(/\s+/g, "")
+    .replace(/[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_-]/g, "");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
+    d.getDate()
+  )}-${pad(d.getHours())}-${pad(d.getMinutes())}-${limpio || "Funcion"}.xls`;
 }
 
 export default function EvaluarCandidatosCDU025({
   candidatos,
+  puestos = [],
+  competencias = [],
+  factores = [],
+  preguntas = [],
+  candidatosConCuestionarioActivo = [],
   onGuardarEvaluacion,
+  onEvaluacionGenerada,
+  onSalir,
 }: EvaluarCandidatosProps) {
-  const candidatosActivos = candidatos.filter((c) => c.estado === 'Activo');
+  const candidatosActivos = candidatos.filter((c) => c.estado === "Activo");
+  const puestosActivos = puestos.filter((p) => p.estado === "Activo");
 
-  const [candidatoId, setCandidatoId] = useState<number>(
-    candidatosActivos[0]?.id ?? 0
+  const [paso, setPaso] = useState<1 | 2 | 3 | 4>(1);
+
+  const [filtroApellido, setFiltroApellido] = useState("");
+  const [filtroNombre, setFiltroNombre] = useState("");
+  const [filtroNumero, setFiltroNumero] = useState("");
+
+  const [marcadosBuscar, setMarcadosBuscar] = useState<number[]>([]);
+  const [aEvaluarIds, setAEvaluarIds] = useState<number[]>([]);
+  const [marcadosAEvaluar, setMarcadosAEvaluar] = useState<number[]>([]);
+
+  const [puestoId, setPuestoId] = useState<string>("");
+  const [competenciasSinFactor, setCompetenciasSinFactor] = useState<string[]>(
+    []
   );
-  const [puntaje, setPuntaje] = useState<string>('80');
-  const [observaciones, setObservaciones] = useState<string>('');
-  const [mensajeExito, setMensajeExito] = useState(false);
+  const [generados, setGenerados] = useState<CuestionarioGeneradoCDU025[]>([]);
+  const [activosLocales, setActivosLocales] = useState<number[]>([]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!candidatoId) return;
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
-    onGuardarEvaluacion(Number(candidatoId), Number(puntaje), observaciones);
-    setObservaciones('');
-    setMensajeExito(true);
-    setTimeout(() => setMensajeExito(false), 3000);
+  // <-- Acá va la Parte 2 (acciones de pasos 2–18 y flujos alternativos)
+  const idsConCuestionarioActivo = new Set<number>([
+    ...candidatosConCuestionarioActivo,
+    ...activosLocales,
+  ]);
+
+  const hayFiltro =
+    filtroApellido.trim() !== "" ||
+    filtroNombre.trim() !== "" ||
+    filtroNumero.trim() !== "";
+
+  // Paso 3: grilla de búsqueda por Apellido, Nombre y Número de Candidato
+  const candidatosEncontrados = !hayFiltro
+    ? candidatosActivos
+    : candidatosActivos.filter((c) => {
+        const { apellido, nombre } = separarApellidoNombre(c.nombre);
+        const apeQ = filtroApellido.trim().toUpperCase();
+        const nomQ = filtroNombre.trim().toUpperCase();
+        const numQ = filtroNumero.trim();
+
+        const okApe = !apeQ || apellido.includes(apeQ);
+        const okNom = !nomQ || nombre.includes(nomQ);
+        const okNum =
+          !numQ || String(c.id).includes(numQ) || c.dni.includes(numQ);
+        return okApe && okNom && okNum;
+      });
+
+  const candidatosAEvaluar = candidatosActivos.filter((c) =>
+    aEvaluarIds.includes(c.id)
+  );
+
+  const puestoSeleccionado =
+    puestosActivos.find((p) => String(p.id) === puestoId) ?? null;
+
+  const competenciasDelPuesto = puestoSeleccionado?.caracteristicas ?? [];
+
+  const toggleMarcado = (
+    id: number,
+    actual: number[],
+    setter: (lista: number[]) => void
+  ) => {
+    setter(
+      actual.includes(id) ? actual.filter((x) => x !== id) : [...actual, id]
+    );
   };
 
+  // Pasos 4, 4.A y 5: Agregar a "Candidatos a evaluar"
+  const agregarAEvaluar = () => {
+    if (marcadosBuscar.length === 0) {
+      setError("Se debe seleccionar uno o más candidatos.");
+      return;
+    }
+    setError(null);
+    setAviso(null);
+    setAEvaluarIds((prev) => Array.from(new Set([...prev, ...marcadosBuscar])));
+    setMarcadosBuscar([]);
+  };
+
+  // 5.A: Quitar de "Candidatos a evaluar"
+  const quitarDeEvaluar = () => {
+    if (marcadosAEvaluar.length === 0) {
+      setError(
+        "Seleccioná uno o más candidatos de la grilla \"Candidatos a evaluar\"."
+      );
+      return;
+    }
+    setError(null);
+    setAEvaluarIds((prev) =>
+      prev.filter((id) => !marcadosAEvaluar.includes(id))
+    );
+    setMarcadosAEvaluar([]);
+  };
+
+  // Pasos 6 y 6.A: Siguiente hacia Evaluación de Candidatos
+  const irAPaso2 = () => {
+    if (aEvaluarIds.length === 0) {
+      setError("Se debe seleccionar uno o más candidatos.");
+      return;
+    }
+
+    const bloqueados = candidatosAEvaluar.filter((c) =>
+      idsConCuestionarioActivo.has(c.id)
+    );
+    if (bloqueados.length > 0) {
+      const nombres = bloqueados.map((c) => c.nombre).join(", ");
+      setError(
+        `${nombres} posee/n cuestionarios activos o en proceso y no puede/n ser evaluado/s nuevamente.`
+      );
+      return;
+    }
+
+    setError(null);
+    setAviso(null);
+    setCompetenciasSinFactor([]);
+    setPaso(2);
+  };
+
+  // Paso 9 y 9.A: verificar si cada competencia del puesto tiene >= 1 factor evaluable
+  const evaluarCompetenciasSinFactor = (nuevoPuestoId: string): string[] => {
+    const puesto = puestosActivos.find((p) => String(p.id) === nuevoPuestoId);
+    if (!puesto) return [];
+    const caracteristicas = puesto.caracteristicas ?? [];
+    if (caracteristicas.length === 0) return [];
+
+    const faltantes: string[] = [];
+    for (const car of caracteristicas) {
+      const compObj = competencias.find(
+        (c) =>
+          c.estado === "Activa" &&
+          c.nombre.trim().toUpperCase() === car.competencia.trim().toUpperCase()
+      );
+      if (!compObj) {
+        faltantes.push(car.competencia);
+        continue;
+      }
+
+      const factoresDeComp = factores.filter(
+        (f) => f.estado === "Activo" && f.competenciaId === compObj.id
+      );
+      const tieneFactorEvaluable = factoresDeComp.some((f) =>
+        preguntas.some(
+          (p) =>
+            p.estado === "Activa" &&
+            p.competenciaId === compObj.id &&
+            p.factorId === f.id
+        )
+      );
+
+      if (!tieneFactorEvaluable) {
+        faltantes.push(car.competencia);
+      }
+    }
+    return faltantes;
+  };
+
+  const cambiarPuesto = (nuevoId: string) => {
+    setPuestoId(nuevoId);
+    setError(null);
+    setCompetenciasSinFactor(evaluarCompetenciasSinFactor(nuevoId));
+  };
+
+  // Pasos 10, 10.A y 11: generar claves de 8 caracteres bajo el mismo modelo
+  const irAPaso3 = () => {
+    if (!puestoSeleccionado) {
+      setError("Se debe seleccionar una función.");
+      return;
+    }
+
+    const sinFactor = evaluarCompetenciasSinFactor(String(puestoSeleccionado.id));
+    if (sinFactor.length > 0) {
+      setCompetenciasSinFactor(sinFactor);
+      return;
+    }
+
+    const modeloSnapshot = `${puestoSeleccionado.codigo}-${Date.now()}`;
+    const lista: CuestionarioGeneradoCDU025[] = candidatosAEvaluar.map((c) => {
+      const { apellido, nombre } = separarApellidoNombre(c.nombre);
+      return {
+        candidatoId: c.id,
+        apellido,
+        nombre,
+        tipoDocumento: "DNI",
+        nroDocumento: c.dni,
+        claveIngreso: generarClave8(),
+        puestoId: puestoSeleccionado.id,
+        estado: "activo",
+        modeloSnapshot,
+      };
+    });
+
+    setError(null);
+    setGenerados(lista);
+    setPaso(3);
+  };
+
+  // Pasos 12 y 13: guardar cuestionarios en estado "activo" y preguntar por Excel
+  const finalizarGeneracion = () => {
+    if (!puestoSeleccionado) return;
+    setActivosLocales((prev) =>
+      Array.from(new Set([...prev, ...generados.map((g) => g.candidatoId)]))
+    );
+    onEvaluacionGenerada?.(generados);
+
+    for (const item of generados) {
+      onGuardarEvaluacion?.(
+        item.candidatoId,
+        0,
+        `Cuestionario activo (${puestoSeleccionado.nombre}) | Clave: ${item.claveIngreso}`
+      );
+    }
+
+    setError(null);
+    setPaso(4);
+  };
+
+  // Pasos 14–18: descargar archivo aaaa-mm-dd-hh-mm-NombreFunción.xls
+  const exportarExcel = () => {
+    if (!puestoSeleccionado) return;
+    const encabezado = "Apellido\tNombre\tTipo documento\tNrodocumento\tClave de ingreso";
+    const filas = generados.map(
+      (g) =>
+        `${g.apellido}\t${g.nombre}\t${g.tipoDocumento}\t${g.nroDocumento}\t${g.claveIngreso}`
+    );
+    const contenido = [encabezado, ...filas].join("\n");
+    const blob = new Blob([contenido], {
+      type: "application/vnd.ms-excel;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = nombreArchivoXls(puestoSeleccionado.nombre);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    cancelarYVolver("Evaluación guardada y archivo Excel generado.");
+  };
+
+  // 9.A.2–9.A.3, 12.A y 14.A: volver a pantalla principal
+  const cancelarYVolver = (mensaje?: string) => {
+    setPaso(1);
+    setFiltroApellido("");
+    setFiltroNombre("");
+    setFiltroNumero("");
+    setMarcadosBuscar([]);
+    setAEvaluarIds([]);
+    setMarcadosAEvaluar([]);
+    setPuestoId("");
+    setCompetenciasSinFactor([]);
+    setGenerados([]);
+    setError(null);
+    setAviso(mensaje ?? null);
+    onSalir?.();
+  };
+
+  // <-- Acá va la Parte 3 (JSX de los 4 pasos y cierre)
   return (
-    <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-gray-900">Evaluar a Candidatos</h2>
+    <section className="border p-6 rounded-xl shadow-sm bg-white space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">
+            Evaluar a Candidato (CDU 025)
+          </h2>
+          <p className="text-xs text-gray-500">
+            Actor: Consultor · Paso {paso} de 4
+          </p>
+        </div>
+
         <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">
           CDU025
         </span>
       </div>
 
-      {candidatosActivos.length === 0 ? (
-        <p className="text-sm text-gray-500 italic">
-          No hay candidatos activos disponibles para evaluar.
-        </p>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
+      {paso === 1 && (
+        <div className="space-y-5">
+          <div className="grid sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">
-                Seleccionar Candidato Activo
+              <label className="block text-sm font-medium mb-1 text-gray-800">
+                Apellido
               </label>
-              <select
-                value={candidatoId}
-                onChange={(e) => setCandidatoId(Number(e.target.value))}
+              <input
+                type="text"
+                value={filtroApellido}
+                onChange={(e) => setFiltroApellido(e.target.value)}
+                placeholder="Ej: Pérez"
                 className="w-full border p-2 rounded text-black bg-white"
-              >
-                {candidatosActivos.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre} — {c.puesto}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1">
-                Puntaje obtenido (0 a 100)
+              <label className="block text-sm font-medium mb-1 text-gray-800">
+                Nombre
               </label>
               <input
-                type="number"
-                min={0}
-                max={100}
-                value={puntaje}
-                onChange={(e) => setPuntaje(e.target.value)}
-                className="w-full border p-2 rounded text-black"
-                required
+                type="text"
+                value={filtroNombre}
+                onChange={(e) => setFiltroNombre(e.target.value)}
+                placeholder="Ej: Juan"
+                className="w-full border p-2 rounded text-black bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1 text-gray-800">
+                Número de Candidato
+              </label>
+              <input
+                type="text"
+                value={filtroNumero}
+                onChange={(e) => setFiltroNumero(e.target.value)}
+                placeholder="Ej: 1 o 30111222"
+                className="w-full border p-2 rounded text-black bg-white"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">
-              Observaciones del Consultor
-            </label>
-            <textarea
-              rows={3}
-              value={observaciones}
-              onChange={(e) => setObservaciones(e.target.value)}
-              placeholder="Fortalezas técnicas, habilidades blandas, resultado de entrevista..."
-              className="w-full border p-2 rounded text-black"
-              required
-            />
-          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-gray-800">
+                Búsqueda de Candidatos
+              </h3>
+              <button
+                type="button"
+                onClick={agregarAEvaluar}
+                className="bg-emerald-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition"
+              >
+                Agregar
+              </button>
+            </div>
 
-          <div className="flex items-center gap-4">
-            <button
-              type="submit"
-              className="bg-blue-600 text-white px-5 py-2.5 rounded-lg hover:bg-blue-700 transition"
-            >
-              Guardar Evaluación
-            </button>
-
-            {mensajeExito && (
-              <span className="text-sm font-semibold text-green-700">
-                ✓ Evaluación guardada correctamente
-              </span>
+            {candidatosEncontrados.length === 0 ? (
+              <p className="text-sm text-gray-500 italic">
+                No se encontraron candidatos con esos filtros.
+              </p>
+            ) : (
+              <div className="overflow-x-auto bg-white rounded-lg border">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-gray-50 border-b text-gray-700">
+                    <tr>
+                      <th className="p-2.5 w-10">Sel.</th>
+                      <th className="p-2.5 font-semibold">Nro.</th>
+                      <th className="p-2.5 font-semibold">Apellido</th>
+                      <th className="p-2.5 font-semibold">Nombre</th>
+                      <th className="p-2.5 font-semibold">DNI</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {candidatosEncontrados.map((c) => {
+                      const { apellido, nombre } = separarApellidoNombre(
+                        c.nombre
+                      );
+                      const marcado = marcadosBuscar.includes(c.id);
+                      return (
+                        <tr
+                          key={c.id}
+                          onClick={() =>
+                            toggleMarcado(
+                              c.id,
+                              marcadosBuscar,
+                              setMarcadosBuscar
+                            )
+                          }
+                          className={`border-b last:border-b-0 cursor-pointer ${
+                            marcado ? "bg-blue-50" : "hover:bg-gray-50"
+                          }`}
+                        >
+                          <td className="p-2.5">
+                            <input
+                              type="checkbox"
+                              checked={marcado}
+                              onChange={() => {}}
+                            />
+                          </td>
+                          <td className="p-2.5 text-gray-800">{c.id}</td>
+                          <td className="p-2.5 font-medium text-gray-900">
+                            {apellido}
+                          </td>
+                          <td className="p-2.5 text-gray-900">{nombre}</td>
+                          <td className="p-2.5 text-gray-700">{c.dni}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
-        </form>
+
+          <div className="space-y-2 bg-gray-50 p-4 rounded-xl border">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-gray-800">
+                Candidatos a evaluar ({candidatosAEvaluar.length})
+              </h3>
+              <button
+                type="button"
+                onClick={quitarDeEvaluar}
+                className="bg-red-100 text-red-800 px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-red-200 transition"
+              >
+                Quitar
+              </button>
+            </div>
+
+            {candidatosAEvaluar.length === 0 ? (
+              <p className="text-sm text-gray-500 italic">
+                Todavía no agregaste candidatos.
+              </p>
+            ) : (
+              <ul className="divide-y bg-white border rounded-lg text-sm">
+                {candidatosAEvaluar.map((c) => {
+                  const marcado = marcadosAEvaluar.includes(c.id);
+                  return (
+                    <li
+                      key={c.id}
+                      onClick={() =>
+                        toggleMarcado(
+                          c.id,
+                          marcadosAEvaluar,
+                          setMarcadosAEvaluar
+                        )
+                      }
+                      className={`flex items-center justify-between px-3 py-2 cursor-pointer ${
+                        marcado ? "bg-red-50" : ""
+                      }`}
+                    >
+                      <span className="text-gray-900">
+                        <input
+                          type="checkbox"
+                          checked={marcado}
+                          onChange={() => {}}
+                          className="mr-2"
+                        />
+                        {c.nombre} (DNI: {c.dni})
+                      </span>
+                      {idsConCuestionarioActivo.has(c.id) && (
+                        <span className="text-xs font-semibold text-amber-800">
+                          Cuestionario activo
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={irAPaso2}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+            >
+              Siguiente
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cancelarYVolver()}
+              className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {paso === 2 && (
+        <div className="space-y-4">
+          <h3 className="text-lg font-bold text-gray-900">
+            Evaluación de Candidatos
+          </h3>
+
+          <div>
+            <label className="block text-sm font-medium mb-1 text-gray-800">
+              Función o puesto
+            </label>
+            <select
+              value={puestoId}
+              onChange={(e) => cambiarPuesto(e.target.value)}
+              className="w-full border p-2 rounded text-black bg-white"
+            >
+              <option value="">Seleccionar función o puesto...</option>
+              {puestosActivos.map((p) => (
+                <option key={p.id} value={String(p.id)}>
+                  {p.nombre} — {p.empresa}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {puestoSeleccionado && (
+            <div className="p-4 rounded-lg bg-gray-50 border space-y-2">
+              <p className="text-sm font-semibold text-gray-800">
+                Competencias asociadas (informativo)
+              </p>
+              {competenciasDelPuesto.length === 0 ? (
+                <p className="text-xs text-gray-500 italic">
+                  Este puesto no tiene competencias cargadas en CDU 009.
+                </p>
+              ) : (
+                <ul className="list-disc pl-5 text-sm text-gray-800 space-y-1">
+                  {competenciasDelPuesto.map((car) => (
+                    <li key={car.competencia}>
+                      {car.competencia} — Ponderación requerida:{" "}
+                      <strong>{car.ponderacion}</strong>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+           {competenciasSinFactor.length > 0 ? (
+            <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 space-y-3">
+              <p className="text-sm font-medium text-amber-950">
+                Las siguientes competencias no poseen al menos un factor
+                evaluable: {competenciasSinFactor.join(", ")}.
+              </p>
+              <button
+                type="button"
+                onClick={() => cancelarYVolver()}
+                className="bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-800 transition"
+              >
+                Aceptar
+              </button>
+            </div>
+          ) : (
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={irAPaso3}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+              >
+                Siguiente
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaso(1)}
+                className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+              >
+                Volver
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {paso === 3 && (
+        <div className="space-y-4">
+          <h3 className="text-lg font-bold text-gray-900">
+            Candidatos a evaluar y claves de ingreso
+          </h3>
+
+          <div className="overflow-x-auto bg-white rounded-lg border">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 border-b text-gray-700">
+                <tr>
+                  <th className="p-2.5 font-semibold">Apellido</th>
+                  <th className="p-2.5 font-semibold">Nombre</th>
+                  <th className="p-2.5 font-semibold">Tipo documento</th>
+                  <th className="p-2.5 font-semibold">Nrodocumento</th>
+                  <th className="p-2.5 font-semibold">Clave de ingreso</th>
+                </tr>
+              </thead>
+              <tbody>
+                {generados.map((g) => (
+                  <tr
+                    key={g.candidatoId}
+                    className="border-b last:border-b-0"
+                  >
+                    <td className="p-2.5 font-medium text-gray-900">
+                      {g.apellido}
+                    </td>
+                    <td className="p-2.5 text-gray-900">{g.nombre}</td>
+                    <td className="p-2.5 text-gray-800">{g.tipoDocumento}</td>
+                    <td className="p-2.5 text-gray-800">{g.nroDocumento}</td>
+                    <td className="p-2.5 font-mono font-bold text-blue-900">
+                      {g.claveIngreso}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={finalizarGeneracion}
+              className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition"
+            >
+              Finalizar
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cancelarYVolver()}
+              className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {paso === 4 && puestoSeleccionado && (
+        <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
+          <p className="text-sm font-medium text-emerald-950">
+            Cuestionarios guardados en estado &quot;activo&quot;. ¿Deseás
+            exportar la lista de candidatos con sus claves a{" "}
+            <strong>{nombreArchivoXls(puestoSeleccionado.nombre)}</strong>?
+          </p>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={exportarExcel}
+              className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition"
+            >
+              Guardar Excel
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cancelarYVolver()}
+              className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+            >
+              No exportar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+
+      {aviso && (
+        <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-900">
+          {aviso}
+        </div>
       )}
     </section>
   );
