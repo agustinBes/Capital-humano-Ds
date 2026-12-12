@@ -62,7 +62,7 @@ import java.util.HashMap;
 import java.util.List;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("Validaciones para los servicios ofrecidos por ServicePregunta")
+@DisplayName("Testeando los servicios ofrecidos por ServicePregunta")
 public class ServicePreguntaTests {
     @InjectMocks     private ServicePregunta servicePregunta;
     @Mock private PreguntaValidators validators;
