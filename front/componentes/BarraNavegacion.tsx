@@ -33,11 +33,23 @@ export default function BarraNavegacion({
                 <Nav.Link eventKey="inicio">Emitir orden de Merito</Nav.Link>
 
                 <Nav.Link eventKey="importar">Importar Candidatos</Nav.Link>
- <NavDropdown title="Gestores" id="basic-nav-dropdown" >
-              <NavDropdown.Item href="#action/3.1">Preguntas</NavDropdown.Item>
-              <NavDropdown.Item eventKey="puestos">Puestos</NavDropdown.Item>
-              <NavDropdown.Item href="#action/3.3">Factores</NavDropdown.Item>
-              <NavDropdown.Item href="#action/3.4">Competencias</NavDropdown.Item>
+ <NavDropdown
+              title="Gestores"
+              id="basic-nav-dropdown"
+              active={["puestos", "factores", "preguntas", "competencias"].includes(
+                seccionActiva
+              )}
+            >
+              <NavDropdown.Item eventKey="preguntas">
+                Gestionar Preguntas
+              </NavDropdown.Item>
+              <NavDropdown.Item eventKey="puestos">Gestionar Puestos</NavDropdown.Item>
+              <NavDropdown.Item eventKey="factores">
+                Dar de alta Factor
+              </NavDropdown.Item>
+              <NavDropdown.Item eventKey="competencias">
+                Dar de alta Competencia
+              </NavDropdown.Item>
               <NavDropdown.Item href="#action/3.5">Opciones de Respuesta</NavDropdown.Item>
             </NavDropdown>
 

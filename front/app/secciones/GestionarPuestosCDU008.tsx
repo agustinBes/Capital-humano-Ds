@@ -2,266 +2,697 @@
 
 import { useState } from "react";
 
-export interface Puesto {
-  id: number;
-  nombre: string;
-  area: string;
-  descripcion: string;
-  estado: "Activo" | "Dado de baja";
-}
+
+
 
 interface GestionarPuestosProps {
   puestos: Puesto[];
   onActualizarPuestos: (lista: Puesto[]) => void;
+  onSalir?: () => void;
 }
 
+interface CriteriosBusqueda {
+  codigo: string;
+  nombre: string;
+  empresa: string;
+}
+
+type SubflujoActivo = null | "CU009" | "CU010";
+
+const CRITERIOS_VACIOS: CriteriosBusqueda = {
+  codigo: "",
+  nombre: "",
+  empresa: "",
+};
+
+function filtrarPuestos(
+  lista: Puesto[],
+  criterios: CriteriosBusqueda
+): Puesto[] {
+  const cod = criterios.codigo.trim().toLowerCase();
+  const nom = criterios.nombre.trim().toLowerCase();
+  const emp = criterios.empresa.trim().toLowerCase();
+
+  return lista.filter((p) => {
+    if (p.estado !== "Activo") return false;
+    const okCodigo = !cod || p.codigo.toLowerCase().includes(cod);
+    const okNombre = !nom || p.nombre.toLowerCase().includes(nom);
+    const okEmpresa = !emp || p.empresa.toLowerCase().includes(emp);
+    return okCodigo && okNombre && okEmpresa;
+  });
+}
+export interface CaracteristicaPuesto {
+  competencia: string;
+  ponderacion: number;
+}
+
+export interface Puesto {
+  id: number;
+  codigo: string;
+  nombre: string;
+  empresa: string;
+  estado: "Activo" | "Dado de baja";
+  area?: string;
+  descripcion?: string;
+  caracteristicas?: CaracteristicaPuesto[];
+}
 export default function GestionarPuestosCDU008({
   puestos,
   onActualizarPuestos,
+  onSalir,
 }: GestionarPuestosProps) {
-  const [busqueda, setBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState<"Todos" | "Activo" | "Dado de baja">("Activo");
+  const [criterios, setCriterios] =
+    useState<CriteriosBusqueda>(CRITERIOS_VACIOS);
+  const [criteriosAplicados, setCriteriosAplicados] =
+    useState<CriteriosBusqueda | null>(null);
+  const [seleccionadoId, setSeleccionadoId] = useState<number | null>(null);
 
-  const [editandoId, setEditandoId] = useState<number | null>(null);
-  const [nombre, setNombre] = useState("");
-  const [area, setArea] = useState("Tecnología");
-  const [descripcion, setDescripcion] = useState("");
+  const [subflujo, setSubflujo] = useState<SubflujoActivo>(null);
+  const [formCodigo, setFormCodigo] = useState("");
+  const [formNombre, setFormNombre] = useState("");
+  const [formEmpresa, setFormEmpresa] = useState("");
+  const [formDescripcion, setFormDescripcion] = useState("");
+  const [formCaracteristicas, setFormCaracteristicas] = useState<
+    CaracteristicaPuesto[]
+  >([]);
+  const [compInput, setCompInput] = useState("");
+  const [pondInput, setPondInput] = useState("");
+  const [erroresAlta, setErroresAlta] = useState<string[]>([]);
+  const [puestoCreadoNombre, setPuestoCreadoNombre] = useState<string | null>(
+    null
+  );
+
   const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const limpiarFormulario = () => {
-    setEditandoId(null);
-    setNombre("");
-    setArea("Tecnología");
-    setDescripcion("");
-  };
+  const resultados =
+    criteriosAplicados === null
+      ? []
+      : filtrarPuestos(puestos, criteriosAplicados);
 
-  const guardarPuesto = (e: React.FormEvent) => {
-    e.preventDefault();
+  const puestoSeleccionado =
+    resultados.find((p) => p.id === seleccionadoId) ?? null;
 
-    if (editandoId !== null) {
+    //--------------------------------------------------------------
+    const resetearCamposAlta = () => {
+      setFormCodigo("");
+      setFormNombre("");
+      setFormDescripcion("");
+      setFormEmpresa("");
+      setFormCaracteristicas([]);
+      setCompInput("");
+      setPondInput("");
+      setErroresAlta([]);
+    };
+  
+    const limpiarSubflujo = () => {
+      setSubflujo(null);
+      resetearCamposAlta();
+      setPuestoCreadoNombre(null);
+      setError(null);
+    };
+  
+    const buscarPuestos = (e: React.FormEvent) => {
+      e.preventDefault();
+      const tieneAlMenosUno =
+        criterios.codigo.trim() !== "" ||
+        criterios.nombre.trim() !== "" ||
+        criterios.empresa.trim() !== "";
+  
+      if (!tieneAlMenosUno) {
+        setError(
+          "Ingresá al menos un criterio de búsqueda (Código, Nombre del Puesto o Empresa)."
+        );
+        return;
+      }
+  
+      setError(null);
+      setAviso(null);
+      setSeleccionadoId(null);
+      setCriteriosAplicados({ ...criterios });
+    };
+  
+    const abrirNuevo = () => {
+      setError(null);
+      setAviso(null);
+      setSeleccionadoId(null);
+      resetearCamposAlta();
+      setPuestoCreadoNombre(null);
+      setSubflujo("CU009");
+    };
+  
+    const abrirModificar = () => {
+      if (!puestoSeleccionado) {
+        setError("Seleccioná un puesto de la lista antes de presionar Modificar.");
+        return;
+      }
+      setError(null);
+      setAviso(null);
+      setPuestoCreadoNombre(null);
+      setErroresAlta([]);
+      setFormCodigo(puestoSeleccionado.codigo);
+      setFormNombre(puestoSeleccionado.nombre);
+      setFormDescripcion(puestoSeleccionado.descripcion ?? "");
+      setFormEmpresa(puestoSeleccionado.empresa);
+      setFormCaracteristicas(puestoSeleccionado.caracteristicas ?? []);
+      setSubflujo("CU010");
+    };
+  
+    const agregarCaracteristica = () => {
+      const competencia = compInput.trim().toUpperCase();
+      const ponderacion = Number(pondInput);
+      const fallas: string[] = [];
+  
+      if (!competencia) {
+        fallas.push("Ingresá una competencia.");
+      } else if (
+        formCaracteristicas.some((c) => c.competencia === competencia)
+      ) {
+        fallas.push(`La competencia "${competencia}" ya fue agregada.`);
+      }
+  
+      if (
+        pondInput.trim() === "" ||
+        Number.isNaN(ponderacion) ||
+        ponderacion < 0 ||
+        ponderacion > 10
+      ) {
+        fallas.push("La ponderación debe ser un valor entre 0 y 10.");
+      }
+  
+      if (fallas.length > 0) {
+        setErroresAlta(fallas);
+        return;
+      }
+  
+      setFormCaracteristicas((prev) => [...prev, { competencia, ponderacion }]);
+      setCompInput("");
+      setPondInput("");
+      setErroresAlta([]);
+    };
+  
+    const quitarCaracteristica = (competencia: string) => {
+      setFormCaracteristicas((prev) =>
+        prev.filter((c) => c.competencia !== competencia)
+      );
+    };
+  
+    const confirmarSubflujo = (e: React.FormEvent) => {
+      e.preventDefault();
+      const codigo = formCodigo.trim().toUpperCase();
+      const nombre = formNombre.trim().toUpperCase();
+      const descripcion = formDescripcion.trim().toUpperCase();
+      const empresa = formEmpresa.trim().toUpperCase();
+  
+      if (subflujo === "CU009") {
+        // 2.A: detallar TODAS las omisiones juntas
+        const omisiones: string[] = [];
+        if (!codigo) omisiones.push("Falta completar Código.");
+        if (!nombre) omisiones.push("Falta completar Nombre del Puesto.");
+        if (!descripcion) omisiones.push("Falta completar Descripción.");
+        if (!empresa) omisiones.push("Falta completar Empresa.");
+        if (formCaracteristicas.length === 0) {
+          omisiones.push(
+            "Falta agregar al menos una Característica del Puesto (competencia y ponderación)."
+          );
+        }
+  
+        if (omisiones.length > 0) {
+          setErroresAlta(omisiones);
+          return;
+        }
+  
+        // 2.B: código y/o nombre ya existen
+        const codigoExiste = puestos.some(
+          (p) => p.codigo.trim().toUpperCase() === codigo
+        );
+        const nombreExiste = puestos.some(
+          (p) => p.nombre.trim().toUpperCase() === nombre
+        );
+  
+        if (codigoExiste || nombreExiste) {
+          const duplicados: string[] = [];
+          if (codigoExiste) {
+            duplicados.push(`El código "${codigo}" ya existe.`);
+          }
+          if (nombreExiste) {
+            duplicados.push(`El nombre "${nombre}" ya existe.`);
+          }
+          setErroresAlta(duplicados);
+          return;
+        }
+  
+        const nuevo: Puesto = {
+          id: Date.now(),
+          codigo,
+          nombre,
+          descripcion,
+          empresa,
+          caracteristicas: formCaracteristicas,
+          estado: "Activo",
+        };
+        onActualizarPuestos([nuevo, ...puestos]);
+        setErroresAlta([]);
+        setPuestoCreadoNombre(nombre); // Pasos 3 y 4: pregunta SI / NO
+        return;
+      }
+  
+      if (subflujo === "CU010" && puestoSeleccionado) {
+        if (!codigo || !nombre || !empresa) {
+          setError("Completá Código, Nombre del Puesto y Empresa.");
+          return;
+        }
+        const actualizada = puestos.map((p) =>
+          p.id === puestoSeleccionado.id
+            ? {
+                ...p,
+                codigo,
+                nombre,
+                descripcion,
+                empresa,
+                caracteristicas: formCaracteristicas,
+              }
+            : p
+        );
+        onActualizarPuestos(actualizada);
+        setAviso(`CU010 finalizado: se modificó "${nombre}" (${codigo}).`);
+        limpiarSubflujo();
+      }
+    };
+  
+    // 5.A: eligió "SI" -> vuelve al punto 1 de CU009
+    const cargarOtroPuesto = () => {
+      resetearCamposAlta();
+      setPuestoCreadoNombre(null);
+    };
+  
+    // 5: eligió "NO" -> termina CU009
+    const finalizarAlta = () => {
+      const creado = puestoCreadoNombre;
+      limpiarSubflujo();
+      if (creado) {
+        setAviso(`CU009 finalizado: se dio de alta "${creado}".`);
+      }
+    };
+  
+    const eliminarSeleccionado = () => {
+      if (!puestoSeleccionado) {
+        setError("Seleccioná un puesto de la lista antes de presionar Eliminar.");
+        return;
+      }
+      setError(null);
       const actualizada = puestos.map((p) =>
-        p.id === editandoId ? { ...p, nombre, area, descripcion } : p
+        p.id === puestoSeleccionado.id
+          ? { ...p, estado: "Dado de baja" as const }
+          : p
       );
       onActualizarPuestos(actualizada);
-      setAviso(`Puesto "${nombre}" modificado correctamente.`);
-      limpiarFormulario();
-      return;
-    }
-
-    const nuevo: Puesto = {
-      id: Date.now(),
-      nombre,
-      area,
-      descripcion,
-      estado: "Activo",
-    };
-    onActualizarPuestos([nuevo, ...puestos]);
-    setAviso(`Puesto "${nombre}" registrado correctamente.`);
-    limpiarFormulario();
-  };
-
-  const cargarParaEditar = (puesto: Puesto) => {
-    setEditandoId(puesto.id);
-    setNombre(puesto.nombre);
-    setArea(puesto.area);
-    setDescripcion(puesto.descripcion);
-    setAviso(null);
-  };
-
-  const darDeBajaPuesto = (id: number) => {
-    const puestoObjetivo = puestos.find((p) => p.id === id);
-    const actualizada = puestos.map((p) =>
-      p.id === id ? { ...p, estado: "Dado de baja" as const } : p
-    );
-    onActualizarPuestos(actualizada);
-    if (puestoObjetivo) {
+      setSeleccionadoId(null);
+      limpiarSubflujo();
       setAviso(
-        `El puesto "${puestoObjetivo.nombre}" pasó a estado "Dado de baja". Cambiá el filtro a "Dados de baja" o "Todos" para verlo.`
+        `CU011 finalizado: "${puestoSeleccionado.nombre}" (${puestoSeleccionado.codigo}) pasó a estado "Dado de baja".`
       );
-    }
-  };
+    };
+  
+    const salirSinGuardar = () => {
+      if (subflujo !== null) {
+        limpiarSubflujo();
+        setAviso("Saliste sin guardar los cambios.");
+        return;
+      }
+      setCriterios(CRITERIOS_VACIOS);
+      setCriteriosAplicados(null);
+      setSeleccionadoId(null);
+      setError(null);
+      setAviso("Saliste sin guardar cambios.");
+      onSalir?.();
+    };
+   // ----------------------------------------------------------
 
-  const puestosFiltrados = puestos.filter((p) => {
-    const texto = busqueda.toLowerCase();
-    const coincideTexto =
-      p.nombre.toLowerCase().includes(texto) ||
-      p.area.toLowerCase().includes(texto) ||
-      p.descripcion.toLowerCase().includes(texto);
-    const coincideEstado = filtroEstado === "Todos" || p.estado === filtroEstado;
-    return coincideTexto && coincideEstado;
-  });
-
-  return (
-    <div className="space-y-8">
-      <section className="border p-6 rounded-xl shadow-sm bg-white">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">
-            {editandoId !== null
-              ? "Modificar Puesto (CDU010)"
-              : "Dar de Alta Puesto (CDU009)"}
-          </h2>
-          <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">
-            {editandoId !== null ? "«include» CDU010" : "«extend» CDU009"}
-          </span>
-        </div>
-
-        <form onSubmit={guardarPuesto} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
+    return (
+      <div className="space-y-6">
+        <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label className="block text-sm font-medium mb-1">Nombre del Puesto</label>
-              <input
-                type="text"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                placeholder="Ej: Desarrollador Fullstack"
-                className="w-full border p-2 rounded text-black"
-                required
-              />
+              <h2 className="text-xl font-bold text-gray-900">
+                Gestionar Puestos o funciones (CDU 008)
+              </h2>
+              <p className="text-xs text-gray-500">
+                Actor: Consultor · Búsqueda por coincidencia parcial (&quot;contiene&quot;)
+              </p>
             </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-1">Área / Departamento</label>
-              <select
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className="w-full border p-2 rounded text-black bg-white"
-              >
-                <option value="Tecnología">Tecnología</option>
-                <option value="Sistemas">Sistemas</option>
-                <option value="Producto">Producto</option>
-                <option value="Recursos Humanos">Recursos Humanos</option>
-                <option value="Comercial">Comercial</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">Descripción / Requisitos</label>
-            <textarea
-              rows={2}
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value)}
-              placeholder="Conocimientos requeridos, experiencia mínima..."
-              className="w-full border p-2 rounded text-black"
-              required
-            />
-          </div>
-
-          <div className="flex gap-3 pt-2">
+  
             <button
-              type="submit"
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
+              type="button"
+              onClick={salirSinGuardar}
+              className="bg-gray-200 text-gray-800 px-3.5 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
             >
-              {editandoId !== null ? "Guardar Cambios" : "Registrar Puesto"}
+              Salir
             </button>
-
-            {editandoId !== null && (
+          </div>
+  
+          <form onSubmit={buscarPuestos} className="space-y-4">
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-800">
+                  Código
+                </label>
+                <input
+                  type="text"
+                  value={criterios.codigo}
+                  onChange={(e) =>
+                    setCriterios((prev) => ({ ...prev, codigo: e.target.value }))
+                  }
+                  placeholder="Ej: DEV-01"
+                  className="w-full border p-2 rounded text-black bg-white"
+                />
+              </div>
+  
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-800">
+                  Nombre del Puesto
+                </label>
+                <input
+                  type="text"
+                  value={criterios.nombre}
+                  onChange={(e) =>
+                    setCriterios((prev) => ({ ...prev, nombre: e.target.value }))
+                  }
+                  placeholder="Ej: Analista Funcional"
+                  className="w-full border p-2 rounded text-black bg-white"
+                />
+              </div>
+  
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-800">
+                  Empresa
+                </label>
+                <input
+                  type="text"
+                  value={criterios.empresa}
+                  onChange={(e) =>
+                    setCriterios((prev) => ({ ...prev, empresa: e.target.value }))
+                  }
+                  placeholder="Ej: Litoral Tech"
+                  className="w-full border p-2 rounded text-black bg-white"
+                />
+              </div>
+            </div>
+  
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+              >
+                Buscar
+              </button>
+  
               <button
                 type="button"
-                onClick={limpiarFormulario}
-                className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-300 transition"
+                onClick={abrirNuevo}
+                className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition"
               >
-                Cancelar edición
+                Nuevo
               </button>
-            )}
+            </div>
+          </form>
+  
+          {error && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
+              {error}
+            </div>
+          )}
+  
+          {aviso && (
+            <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-900">
+              {aviso}
+            </div>
+          )}
+        </section>
+  
+        {subflujo !== null && (
+        <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-lg font-bold text-gray-900">
+              {subflujo === "CU009"
+                ? "CU009 – Dar de alta Puesto o función"
+                : "CU010 – Modificar Puesto o función"}
+            </h3>
+            <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">
+              «extend» {subflujo}
+            </span>
           </div>
-        </form>
 
-        {aviso && (
-          <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-900">
-            {aviso}
-          </div>
-        )}
-      </section>
-
-      <section className="bg-gray-100 p-5 rounded-xl space-y-4 shadow-sm">
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold text-lg text-gray-800">
-            Padrón de Puestos (CDU008)
-          </h2>
-          <span className="text-xs font-semibold text-gray-600">
-            {puestosFiltrados.length} resultados
-          </span>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre de puesto o área..."
-            className="flex-1 border p-2 rounded text-black bg-white"
-          />
-
-          <select
-            value={filtroEstado}
-            onChange={(e) =>
-              setFiltroEstado(e.target.value as "Todos" | "Activo" | "Dado de baja")
-            }
-            className="border p-2 rounded text-black bg-white"
-          >
-            <option value="Activo">Solo Activos</option>
-            <option value="Dado de baja">Dados de baja</option>
-            <option value="Todos">Todos</option>
-          </select>
-        </div>
-
-        <div className="grid gap-3 pt-2">
-          {puestosFiltrados.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">
-              No se encontraron puestos con ese criterio.
-            </p>
+          {subflujo === "CU009" && puestoCreadoNombre !== null ? (
+            <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
+              <p className="text-sm font-medium text-emerald-950">
+                El puesto {puestoCreadoNombre} se ha creado correctamente ¿Desea
+                cargar otro?
+              </p>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={cargarOtroPuesto}
+                  className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition"
+                >
+                  SI
+                </button>
+                <button
+                  type="button"
+                  onClick={finalizarAlta}
+                  className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+                >
+                  NO
+                </button>
+              </div>
+            </div>
           ) : (
-            puestosFiltrados.map((puesto) => (
-              <div
-                key={puesto.id}
-                className="bg-white p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
-              >
+            <form onSubmit={confirmarSubflujo} noValidate className="space-y-4">
+              <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-semibold uppercase tracking-wider bg-blue-100 text-blue-800 px-2 py-0.5 rounded">
-                      {puesto.area}
-                    </span>
-                    <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                        puesto.estado === "Activo"
-                          ? "bg-green-100 text-green-800"
-                          : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {puesto.estado}
-                    </span>
-                  </div>
-
-                  <h3 className="font-bold text-lg text-gray-900 mt-1">
-                    {puesto.nombre}
-                  </h3>
-                  <p className="text-sm text-gray-600">{puesto.descripcion}</p>
+                  <label className="block text-sm font-medium mb-1 text-gray-800">
+                    Código
+                  </label>
+                  <input
+                    type="text"
+                    value={formCodigo}
+                    onChange={(e) =>
+                      setFormCodigo(e.target.value.toUpperCase())
+                    }
+                    className="w-full border p-2 rounded text-black bg-white uppercase"
+                  />
                 </div>
 
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => cargarParaEditar(puesto)}
-                    className="text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 py-1.5 rounded transition"
-                  >
-                    Modificar (CDU010)
-                  </button>
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-gray-800">
+                    Nombre del Puesto
+                  </label>
+                  <input
+                    type="text"
+                    value={formNombre}
+                    onChange={(e) =>
+                      setFormNombre(e.target.value.toUpperCase())
+                    }
+                    className="w-full border p-2 rounded text-black bg-white uppercase"
+                  />
+                </div>
 
-                  {puesto.estado === "Activo" && (
-                    <button
-                      type="button"
-                      onClick={() => darDeBajaPuesto(puesto.id)}
-                      className="text-xs font-semibold bg-red-100 text-red-700 hover:bg-red-200 px-3 py-1.5 rounded transition"
-                    >
-                      Dar de baja (CDU011)
-                    </button>
-                  )}
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-gray-800">
+                    Empresa
+                  </label>
+                  <input
+                    type="text"
+                    value={formEmpresa}
+                    onChange={(e) =>
+                      setFormEmpresa(e.target.value.toUpperCase())
+                    }
+                    className="w-full border p-2 rounded text-black bg-white uppercase"
+                  />
                 </div>
               </div>
-            ))
+
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-800">
+                  Descripción
+                </label>
+                <textarea
+                  rows={2}
+                  value={formDescripcion}
+                  onChange={(e) =>
+                    setFormDescripcion(e.target.value.toUpperCase())
+                  }
+                  className="w-full border p-2 rounded text-black bg-white uppercase"
+                />
+              </div>
+
+              <div className="border rounded-lg p-4 bg-gray-50 space-y-3">
+                <p className="text-sm font-semibold text-gray-800">
+                  Características del Puesto (ponderación de 0 a 10)
+                </p>
+
+                <div className="grid sm:grid-cols-[1fr_140px_auto] gap-3 items-end">
+                  <div>
+                    <label className="block text-xs font-medium mb-1 text-gray-700">
+                      Competencia
+                    </label>
+                    <input
+                      type="text"
+                      value={compInput}
+                      onChange={(e) =>
+                        setCompInput(e.target.value.toUpperCase())
+                      }
+                      placeholder="EJ: TRABAJO EN EQUIPO"
+                      className="w-full border p-2 rounded text-black bg-white uppercase"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1 text-gray-700">
+                      Ponderación (0–10)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      step={1}
+                      value={pondInput}
+                      onChange={(e) => setPondInput(e.target.value)}
+                      className="w-full border p-2 rounded text-black bg-white"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={agregarCaracteristica}
+                    className="bg-slate-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium hover:bg-slate-900 transition"
+                  >
+                    Agregar
+                  </button>
+                </div>
+
+                {formCaracteristicas.length > 0 && (
+                  <ul className="divide-y bg-white border rounded-lg text-sm">
+                    {formCaracteristicas.map((item) => (
+                      <li
+                        key={item.competencia}
+                        className="flex items-center justify-between px-3 py-2"
+                      >
+                        <span className="text-gray-900">
+                          {item.competencia} —{" "}
+                          <strong>{item.ponderacion}</strong>/10
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => quitarCaracteristica(item.competencia)}
+                          className="text-xs font-semibold text-red-700 hover:underline"
+                        >
+                          Quitar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {erroresAlta.length > 0 && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
+                  <ul className="list-disc pl-5 space-y-1">
+                    {erroresAlta.map((msg) => (
+                      <li key={msg}>{msg}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+                >
+                  {subflujo === "CU009" ? "Aceptar" : "Guardar cambios"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={salirSinGuardar}
+                  className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
           )}
+        </section>
+      )}
+        <section className="bg-gray-100 p-5 rounded-xl space-y-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold text-lg text-gray-800">
+            Resultados de búsqueda
+          </h3>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={abrirModificar}
+              disabled={!puestoSeleccionado}
+              className="text-xs font-semibold bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-40 px-3 py-1.5 rounded transition"
+            >
+              Modificar
+            </button>
+
+            <button
+              type="button"
+              onClick={eliminarSeleccionado}
+              disabled={!puestoSeleccionado}
+              className="text-xs font-semibold bg-red-100 text-red-800 hover:bg-red-200 disabled:opacity-40 px-3 py-1.5 rounded transition"
+            >
+              Eliminar
+            </button>
+          </div>
         </div>
+
+        {criteriosAplicados === null ? (
+          <p className="text-sm text-gray-500 italic">
+            Ingresá al menos un criterio y presioná Buscar, o presioná Nuevo.
+          </p>
+        ) : resultados.length === 0 ? (
+          <p className="text-sm text-gray-500 italic">
+            No se encontraron puestos que coincidan con los criterios ingresados.
+          </p>
+        ) : (
+          <div className="overflow-x-auto bg-white rounded-lg border">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 border-b text-gray-700">
+                <tr>
+                  <th className="p-3 font-semibold">Código</th>
+                  <th className="p-3 font-semibold">Nombre del puesto</th>
+                  <th className="p-3 font-semibold">Empresa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultados.map((puesto) => {
+                  const seleccionado = puesto.id === seleccionadoId;
+                  return (
+                    <tr
+                      key={puesto.id}
+                      onClick={() => setSeleccionadoId(puesto.id)}
+                      className={`border-b last:border-b-0 cursor-pointer transition ${
+                        seleccionado ? "bg-blue-50" : "hover:bg-gray-50"
+                      }`}
+                    >
+                      <td className="p-3 font-medium text-gray-900">
+                        {puesto.codigo}
+                      </td>
+                      <td className="p-3 text-gray-900">{puesto.nombre}</td>
+                      <td className="p-3 text-gray-700">{puesto.empresa}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

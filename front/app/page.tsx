@@ -7,8 +7,19 @@ import EvaluarCandidatosCDU025 from "./secciones/EvaluarCandidatosCDU025";
 import GestionarPuestosCDU008, { Puesto } from "./secciones/GestionarPuestosCDU008";
 import GestionarCandidatosCDU002, { Candidato } from "./secciones/GestionarCandidatosCDU002";
 import ImportarCandidatosCDU006 from "./secciones/ImportarCandidatosCDU006";
+import DarDeAltaFactorCDU017, { Factor } from "./secciones/DarDeAltaFactorCDU017";
+import DarDeAltaCompetenciaCDU013, { Competencia } from "./secciones/DarDeAltaCompetenciaCDU013";
+import GestionarPreguntasCDU020, { Pregunta } from "./secciones/GestionarPreguntasCDU020";
 
-type Seccion = "inicio" | "evaluar" | "puestos" | "candidatos" | "importar";
+type Seccion =
+  | "inicio"
+  | "evaluar"
+  | "puestos"
+  | "candidatos"
+  | "importar"
+  | "factores"
+  | "preguntas"
+  | "competencias";
 
 
 export default function HomePage() {
@@ -17,6 +28,9 @@ export default function HomePage() {
 
   const [candidatos, setCandidatos] = useState<Candidato[]>([]);
   const [puestos, setPuestos] = useState<Puesto[]>([]);
+  const [factores, setFactores] = useState<Factor[]>([]);
+  const [competencias, setCompetencias] = useState<Competencia[]>([]);
+  const [preguntas, setPreguntas] = useState<Pregunta[]>([]);
 
   function manejarCambiarSeccion(nuevaSeccion: string) {
     const normalizada = nuevaSeccion.toLowerCase();
@@ -30,6 +44,18 @@ export default function HomePage() {
     }
     if (normalizada === "puestos") {
       setSeccion("puestos");
+      return;
+    }
+    if (normalizada === "factores") {
+      setSeccion("factores");
+      return;
+    }
+    if (normalizada === "preguntas") {
+      setSeccion("preguntas");
+      return;
+    }
+    if (normalizada === "competencias") {
+      setSeccion("competencias");
       return;
     }
     if (normalizada === "importar") {
@@ -186,6 +212,31 @@ export default function HomePage() {
             )}
 
             {seccion === "importar" && <ImportarCandidatosCDU006 />}
+
+            {seccion === "factores" && (
+              <DarDeAltaFactorCDU017
+                factores={factores}
+                competencias={competencias}
+                onActualizarFactores={setFactores}
+              />
+            )}
+
+            {seccion === "preguntas" && (
+              <GestionarPreguntasCDU020
+                preguntas={preguntas}
+                competencias={competencias}
+                factores={factores}
+                onActualizarPreguntas={setPreguntas}
+                onSalir={() => setSeccion("inicio")}
+              />
+            )}
+
+            {seccion === "competencias" && (
+              <DarDeAltaCompetenciaCDU013
+                competencias={competencias}
+                onActualizarCompetencias={setCompetencias}
+              />
+            )}
           </>
         )}
       </main>
