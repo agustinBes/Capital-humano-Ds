@@ -62,6 +62,7 @@ public List<opcionDto> validarAlteracionOpcion(Long id, List<Opcion> actual, Lis
         throw new IllegalArgumentException("La cantidad de opciones no coincide con la configuración actual");
     }
 
+    opcionValidators.filaUnica(dto);
     Map<Short, opcionDtoCreate> dtoPorFila = dto.stream()
             .collect(Collectors.toMap(opcionDtoCreate::fila, Function.identity()));
 

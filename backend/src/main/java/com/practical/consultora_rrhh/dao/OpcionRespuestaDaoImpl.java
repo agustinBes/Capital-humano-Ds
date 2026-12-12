@@ -73,18 +73,6 @@ public class OpcionRespuestaDaoImpl implements IOpcionRespuestaDao {
 
         return actual;
     }
-//        public OpcionRespuesta actualizar(String descripcion, OpcionRespuesta actual,List<opcionDto> opciones) {
-//
-//        if(descripcion!=null){
-//        actual.setDescripcion(descripcion);}
-//
-//        if (!opciones.isEmpty()) {
-//            actual.setOpciones(
-//                    opciones.stream()
-//                            .map(Opcion::new)
-//                            .toList());
-//        }
-//          return actual;}
 
     public List<OpcionRespuesta> obtenerTodos() {
         return repository.findAll();

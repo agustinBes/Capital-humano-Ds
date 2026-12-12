@@ -34,14 +34,14 @@ public class FactorValidators     extends DuplicadoValidators implements Ivalida
     public void existePorNombreInsensible(String nombre) {
 
         String nombreNormalizado = TextoUtils.normalizar(nombre);
-        boolean aux = dao.existePorNombreInsensible(nombre);
+        boolean aux = dao.existePorNombreInsensible(nombreNormalizado);
         this.validarCampoDuplicado(nombreNormalizado, aux, tipo_campo_duplicado.NOMBRE);
     }
 
     @Override
     public void existeCodigoInsensible(String codigo) {
         String codigoNormalizado = TextoUtils.normalizar(codigo);
-        boolean aux = dao.existePorCodigoInsensible(codigo);
+        boolean aux = dao.existePorCodigoInsensible(codigoNormalizado);
         this.validarCampoDuplicado(codigoNormalizado, aux, tipo_campo_duplicado.CODIGO);
     }
 
