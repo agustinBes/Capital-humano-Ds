@@ -58,7 +58,7 @@ public class PreguntaValidatorsTests {
 
     @Test
     @DisplayName("Devuelve el mapa con los campos normalizados")
-    void validacionInicialDevuelveLosDatosCuandoNoHayDuplicadosYLaSumaEsDiez() {
+    void DeberiaDevolverLosDatosNormalizados() {
         preguntaDtoCreate dto = crearDto("  Titulo   de prueba ", "  Pregunta   de prueba ", List.of(
                 (short) 1, (short) 2, (short) 3, (short) 4));
         when(dao.existeNombrePorFactorInsensible("Titulo de prueba", 10L, 20L))
@@ -78,7 +78,7 @@ public class PreguntaValidatorsTests {
 //-------------------------------------------------------------------------------
     @Test
     
-    void validacionInicialLanzaExcepcionCuandoElTituloEstaDuplicado() {
+    void DeberiaLanzarNombreDuplicado() {
         preguntaDtoCreate dto = crearDto("Titulo repetido", "Pregunta nueva", List.of(
                 (short) 1, (short) 2, (short) 3, (short) 4));
         when(dao.existeNombrePorFactorInsensible("Titulo repetido", 10L, 20L))
@@ -87,9 +87,10 @@ public class PreguntaValidatorsTests {
         assertThrows(NombreDuplicadoException.class,
                 () -> validators.validacionInicial(dto, factor));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validacionInicialLanzaExcepcionCuandoLaPreguntaEstaDuplicada() {
+    void DeberiaLanzarPreguntaDuplicada() {
         preguntaDtoCreate dto = crearDto("Titulo nuevo", "Pregunta repetida", List.of(
                 (short) 1, (short) 2, (short) 3, (short) 4));
         when(dao.existeNombrePorFactorInsensible("Titulo nuevo", 10L, 20L))
@@ -100,9 +101,10 @@ public class PreguntaValidatorsTests {
         assertThrows(PreguntaDuplicadaException.class,
                 () -> validators.validacionInicial(dto, factor));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validacionInicialLanzaExcepcionCuandoLaSumaDePonderacionesNoEsDiez() {
+    void DeberiaLanzarSumaInvalida() {
         preguntaDtoCreate dto = crearDto("Titulo nuevo", "Pregunta nueva", List.of(
                 (short) 2, (short) 1));
         when(dao.existeNombrePorFactorInsensible("Titulo nuevo", 10L, 20L))
@@ -113,19 +115,24 @@ public class PreguntaValidatorsTests {
         assertThrows(SumaPonderacionesInvalidException.class,
                 () -> validators.validacionInicial(dto, factor));
     }
+//-------------------------------------------------------------------------------
+
     @Test 
-    void validacionFallidaIntegridadFactor(){
+    void DeberiaLanzarProblemaDeIntegridad(){
         Pregunta pregunta=Pregunta.builder().factor(factor).build();
         assertThrows(IntegridadComprometidaException.class,()->validators.validarFactor(pregunta,1L));
     }
+//-------------------------------------------------------------------------------
+
      @Test 
-    void validacionIntegridadFactor(){
+    void DeberiaFinalizarCorrectamente(){
         Pregunta pregunta=Pregunta.builder().factor(factor).build();
         assertDoesNotThrow(()->validators.validarFactor(pregunta,10L));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validarModificacionDevuelveVacioSiLosCamposNoCambian() {
+    void DeberiaDevolverMapaVacio() {
         Pregunta actual = crearPregunta("Título actual", "Pregunta actual", "Descripción actual");
         preguntaDtoCreate dto = crearDto(10L, "  Título   actual ", "Pregunta actual",
                 "Descripción actual", List.of((short) 1, (short) 2, (short) 3, (short) 4));
@@ -138,9 +145,10 @@ public class PreguntaValidatorsTests {
         verify(dao, never()).existePreguntaPorFactorInsensible(
                 anyString(), anyLong(), anyLong());
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validarModificacionDevuelveCamposCambiadosYCompruebaDisponibilidad() {
+    void DeberiaDevolverMapaConElementos() {
         Pregunta actual = crearPregunta("Título actual", "Pregunta actual", "Descripción actual");
         preguntaDtoCreate dto = crearDto(10L, "  Título   nuevo ", " Pregunta   nueva ",
                 "Descripción nueva", List.of((short) 1, (short) 2, (short) 3, (short) 4));
@@ -159,7 +167,7 @@ public class PreguntaValidatorsTests {
     }
 
     @Test
-    void validarModificacionLanzaExcepcionSiElFactorEsDistinto() {
+    void DeberiaLanzarExcepcionIntegridad() {
         Pregunta actual = crearPregunta("Título actual", "Pregunta actual", "Descripción actual");
         preguntaDtoCreate dto = crearDto(11L, "Título actual", "Pregunta actual",
                 "Descripción actual", List.of((short) 1, (short) 2, (short) 3, (short) 4));
@@ -167,9 +175,10 @@ public class PreguntaValidatorsTests {
         assertThrows(IntegridadComprometidaException.class,
                 () -> validators.validarModificacion(actual, dto));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validarModificacionLanzaExcepcionSiElTituloNuevoEstaDuplicado() {
+    void DeberiaLanzarExcepcionModificacionTituloDuplicada() {
         Pregunta actual = crearPregunta("Título actual", "Pregunta actual", "Descripción actual");
         preguntaDtoCreate dto = crearDto(10L, "Título duplicado", "Pregunta actual",
                 "Descripción actual", List.of((short) 1, (short) 2, (short) 3, (short) 4));
@@ -179,9 +188,10 @@ public class PreguntaValidatorsTests {
         assertThrows(NombreDuplicadoException.class,
                 () -> validators.validarModificacion(actual, dto));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validarModificacionLanzaExcepcionSiLaPreguntaNuevaEstaDuplicada() {
+    void DeberiaLanzarExcepcionModificacionPreguntaDuplicada() {
         Pregunta actual = crearPregunta("Título actual", "Pregunta actual", "Descripción actual");
         preguntaDtoCreate dto = crearDto(10L, "Título actual", "Pregunta duplicada",
                 "Descripción actual", List.of((short) 1, (short) 2, (short) 3, (short) 4));
@@ -191,9 +201,10 @@ public class PreguntaValidatorsTests {
         assertThrows(PreguntaDuplicadaException.class,
                 () -> validators.validarModificacion(actual, dto));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validarOpcionRespuestaDevuelveLaNuevaOpcionSiLaCantidadCoincide() {
+    void DeberiaDevolverLaNuevaOpcionRespuesta() {
         Pregunta actual = crearPregunta("Título", "Pregunta", "Descripción");
         OpcionRespuesta nueva = new OpcionRespuesta();
         nueva.setOpciones(List.of(new Opcion(), new Opcion()));
@@ -202,9 +213,10 @@ public class PreguntaValidatorsTests {
 
         assertEquals(nueva, validators.validarOpcionRespuesta(actual, dto, nueva));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validarOpcionRespuestaLanzaExcepcionSiLaNuevaOpcionNoCoincideEnCantidad() {
+    void DeberiaLanzarCantidadOpcionesInvalidas() {
         Pregunta actual = crearPregunta("Título", "Pregunta", "Descripción");
         OpcionRespuesta nueva = new OpcionRespuesta();
         nueva.setOpciones(List.of(new Opcion()));
@@ -214,9 +226,10 @@ public class PreguntaValidatorsTests {
         assertThrows(CantidadOpcionesInvalidException.class,
                 () -> validators.validarOpcionRespuesta(actual, dto, nueva));
     }
+//-------------------------------------------------------------------------------
 
     @Test
-    void validarOpcionRespuestaRetornaNullSiSeMantieneLaOpcionYLaCantidadCoincide() {
+    void DeberiaRetornarVacio() {
         Pregunta actual = crearPregunta("Título", "Pregunta", "Descripción");
         OpcionRespuesta existente = new OpcionRespuesta();
         existente.setOpciones(List.of(new Opcion(), new Opcion()));
@@ -226,6 +239,7 @@ public class PreguntaValidatorsTests {
 
         assertNull(validators.validarOpcionRespuesta(actual, dto, null));
     }
+//-------------------------------------------------------------------------------
 
     @Test
     void validarOpcionRespuestaLanzaExcepcionSiLaOpcionExistenteNoCoincideEnCantidad() {
@@ -239,6 +253,8 @@ public class PreguntaValidatorsTests {
         assertThrows(CantidadOpcionesInvalidException.class,
                 () -> validators.validarOpcionRespuesta(actual, dto, null));
     }
+//-------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------
 
     private Pregunta crearPregunta(String titulo, String pregunta, String descripcion) {
         return Pregunta.builder()
@@ -248,10 +264,14 @@ public class PreguntaValidatorsTests {
                 .descripcion(descripcion)
                 .build();
     }
+//-------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------
 
     private preguntaDtoCreate crearDto(String titulo, String pregunta, List<Short> ponderaciones) {
         return crearDto(10L, titulo, pregunta, "Descripción", ponderaciones);
     }
+//-------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------
 
     private preguntaDtoCreate crearDto(Long idFactor, String titulo, String pregunta,
                                        String descripcion, List<Short> ponderaciones) {
