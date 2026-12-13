@@ -78,6 +78,11 @@ export default function EvaluarCandidatosCDU025({
   const [filtroApellido, setFiltroApellido] = useState("");
   const [filtroNombre, setFiltroNombre] = useState("");
   const [filtroNumero, setFiltroNumero] = useState("");
+  const [filtrosAplicados, setFiltrosAplicados] = useState<{
+    apellido: string;
+    nombre: string;
+    numero: string;
+  } | null>(null);
 
   const [marcadosBuscar, setMarcadosBuscar] = useState<number[]>([]);
   const [aEvaluarIds, setAEvaluarIds] = useState<number[]>([]);
@@ -104,26 +109,24 @@ export default function EvaluarCandidatosCDU025({
     ...candidatosConCuestionarioActivo,
   ]);
 
-  const hayFiltro =
-    filtroApellido.trim() !== "" ||
-    filtroNombre.trim() !== "" ||
-    filtroNumero.trim() !== "";
+  const candidatosEncontrados =
+    filtrosAplicados === null
+      ? []
+      : candidatosActivos.filter((c) => {
+          const { apellido, nombre } = separarApellidoNombre(
+            c.nombre,
+            c.apellido
+          );
+          const apeQ = filtrosAplicados.apellido.trim().toUpperCase();
+          const nomQ = filtrosAplicados.nombre.trim().toUpperCase();
+          const numQ = filtrosAplicados.numero.trim();
 
-  // Paso 3: grilla de búsqueda por Apellido, Nombre y Número de Candidato
-  const candidatosEncontrados = !hayFiltro
-    ? candidatosActivos
-    : candidatosActivos.filter((c) => {
-        const { apellido, nombre } = separarApellidoNombre(c.nombre, c.apellido);
-        const apeQ = filtroApellido.trim().toUpperCase();
-        const nomQ = filtroNombre.trim().toUpperCase();
-        const numQ = filtroNumero.trim();
-
-        const okApe = !apeQ || apellido.includes(apeQ);
-        const okNom = !nomQ || nombre.includes(nomQ);
-        const okNum =
-          !numQ || String(c.id).includes(numQ) || c.dni.includes(numQ);
-        return okApe && okNom && okNum;
-      });
+          const okApe = !apeQ || apellido.includes(apeQ);
+          const okNom = !nomQ || nombre.includes(nomQ);
+          const okNum =
+            !numQ || String(c.id).includes(numQ) || c.dni.includes(numQ);
+          return okApe && okNom && okNum;
+        });
 
   const candidatosAEvaluar = candidatosActivos.filter((c) =>
     aEvaluarIds.includes(c.id)
@@ -144,6 +147,18 @@ export default function EvaluarCandidatosCDU025({
     );
   };
 
+  const buscarCandidatos = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFiltrosAplicados({
+      apellido: filtroApellido,
+      nombre: filtroNombre,
+      numero: filtroNumero,
+    });
+    setMarcadosBuscar([]);
+    setError(null);
+    setAviso(null);
+  };
+
   // Pasos 4, 4.A y 5: Agregar a "Candidatos a evaluar"
   const agregarAEvaluar = () => {
     if (marcadosBuscar.length === 0) {
@@ -153,6 +168,17 @@ export default function EvaluarCandidatosCDU025({
     setError(null);
     setAviso(null);
     setAEvaluarIds((prev) => Array.from(new Set([...prev, ...marcadosBuscar])));
+    setMarcadosBuscar([]);
+  };
+
+  const agregarTodos = () => {
+    setError(null);
+    setAviso(null);
+    setAEvaluarIds((prev) =>
+      Array.from(
+        new Set([...prev, ...candidatosEncontrados.map((candidato) => candidato.id)])
+      )
+    );
     setMarcadosBuscar([]);
   };
 
@@ -200,7 +226,9 @@ export default function EvaluarCandidatosCDU025({
     const puesto = puestosActivos.find((p) => String(p.id) === nuevoPuestoId);
     if (!puesto) return [];
     const caracteristicas = puesto.caracteristicas ?? [];
-    if (caracteristicas.length === 0) return [];
+    if (caracteristicas.length === 0) {
+      return ["El puesto no tiene competencias asociadas."];
+    }
 
     const faltantes: string[] = [];
     for (const car of caracteristicas) {
@@ -210,14 +238,23 @@ export default function EvaluarCandidatosCDU025({
           c.nombre.trim().toUpperCase() === car.competencia.trim().toUpperCase()
       );
       if (!compObj) {
-        faltantes.push(car.competencia);
+        faltantes.push(
+          `${car.competencia}: no se encontró una competencia activa asociada.`
+        );
         continue;
       }
 
       const factoresDeComp = factores.filter(
         (f) => f.estado === "Activo" && f.competenciaId === compObj.id
       );
-      const tieneFactorEvaluable = factoresDeComp.some((f) =>
+      if (factoresDeComp.length === 0) {
+        faltantes.push(
+          `${car.competencia}: no posee al menos un factor activo.`
+        );
+        continue;
+      }
+
+      const tienePreguntaActiva = factoresDeComp.some((f) =>
         preguntas.some(
           (p) =>
             p.estado === "Activa" &&
@@ -226,8 +263,10 @@ export default function EvaluarCandidatosCDU025({
         )
       );
 
-      if (!tieneFactorEvaluable) {
-        faltantes.push(car.competencia);
+      if (!tienePreguntaActiva) {
+        faltantes.push(
+          `${car.competencia}: no posee preguntas activas asociadas a sus factores.`
+        );
       }
     }
     return faltantes;
@@ -236,7 +275,7 @@ export default function EvaluarCandidatosCDU025({
   const cambiarPuesto = (nuevoId: string) => {
     setPuestoId(nuevoId);
     setError(null);
-    setCompetenciasSinFactor(evaluarCompetenciasSinFactor(nuevoId));
+    setCompetenciasSinFactor([]);
   };
 
   // Pasos 10, 10.A y 11: generar claves de 8 caracteres bajo el mismo modelo
@@ -334,6 +373,7 @@ export default function EvaluarCandidatosCDU025({
     setFiltroApellido("");
     setFiltroNombre("");
     setFiltroNumero("");
+    setFiltrosAplicados(null);
     setMarcadosBuscar([]);
     setAEvaluarIds([]);
     setMarcadosAEvaluar([]);
@@ -366,62 +406,68 @@ export default function EvaluarCandidatosCDU025({
 
       {paso === 1 && (
         <div className="space-y-5">
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1 text-gray-800">
-                Apellido
-              </label>
-              <input
-                type="text"
-                value={filtroApellido}
-                onChange={(e) => setFiltroApellido(e.target.value)}
-                placeholder="Ej: Pérez"
-                className="w-full border p-2 rounded text-black bg-white"
-              />
-            </div>
+          <form onSubmit={buscarCandidatos} className="space-y-4">
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-800">
+                  Apellido
+                </label>
+                <input
+                  type="text"
+                  value={filtroApellido}
+                  onChange={(e) => setFiltroApellido(e.target.value)}
+                  placeholder="Ej: Pérez"
+                  className="w-full border p-2 rounded text-black bg-white"
+                />
+              </div>
 
-            <div>
-              <label className="block text-sm font-medium mb-1 text-gray-800">
-                Nombre
-              </label>
-              <input
-                type="text"
-                value={filtroNombre}
-                onChange={(e) => setFiltroNombre(e.target.value)}
-                placeholder="Ej: Juan"
-                className="w-full border p-2 rounded text-black bg-white"
-              />
-            </div>
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-800">
+                  Nombre
+                </label>
+                <input
+                  type="text"
+                  value={filtroNombre}
+                  onChange={(e) => setFiltroNombre(e.target.value)}
+                  placeholder="Ej: Juan"
+                  className="w-full border p-2 rounded text-black bg-white"
+                />
+              </div>
 
-            <div>
-              <label className="block text-sm font-medium mb-1 text-gray-800">
-                Número de Candidato
-              </label>
-              <input
-                type="text"
-                value={filtroNumero}
-                onChange={(e) => setFiltroNumero(e.target.value)}
-                placeholder="Ej: 1 o 30111222"
-                className="w-full border p-2 rounded text-black bg-white"
-              />
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-800">
+                  Número de Candidato
+                </label>
+                <input
+                  type="text"
+                  value={filtroNumero}
+                  onChange={(e) => setFiltroNumero(e.target.value)}
+                  placeholder="Ej: 1 o 30111222"
+                  className="w-full border p-2 rounded text-black bg-white"
+                />
+              </div>
             </div>
-          </div>
+            <button
+              type="submit"
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+            >
+              Buscar
+            </button>
+          </form>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div>
               <h3 className="text-sm font-bold text-gray-800">
                 Búsqueda de Candidatos
               </h3>
-              <button
-                type="button"
-                onClick={agregarAEvaluar}
-                className="bg-emerald-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition"
-              >
-                Agregar
-              </button>
             </div>
 
-            {candidatosEncontrados.length === 0 ? (
+            {filtrosAplicados === null ? (
+              <p className="text-sm text-gray-500 italic">
+                Ingresá criterios de búsqueda y presioná Buscar para ver
+                candidatos.
+              </p>
+            ) : candidatosEncontrados.length === 0 ? (
               <p className="text-sm text-gray-500 italic">
                 No se encontraron candidatos con esos filtros.
               </p>
@@ -430,7 +476,6 @@ export default function EvaluarCandidatosCDU025({
                 <table className="w-full text-left text-sm">
                   <thead className="bg-gray-50 border-b text-gray-700">
                     <tr>
-                      <th className="p-2.5 w-10">Sel.</th>
                       <th className="p-2.5 font-semibold">Nro.</th>
                       <th className="p-2.5 font-semibold">Apellido</th>
                       <th className="p-2.5 font-semibold">Nombre</th>
@@ -454,17 +499,23 @@ export default function EvaluarCandidatosCDU025({
                               setMarcadosBuscar
                             )
                           }
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              toggleMarcado(
+                                c.id,
+                                marcadosBuscar,
+                                setMarcadosBuscar
+                              );
+                            }
+                          }}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={marcado}
                           className={`border-b last:border-b-0 cursor-pointer ${
                             marcado ? "bg-blue-50" : "hover:bg-gray-50"
                           }`}
                         >
-                          <td className="p-2.5">
-                            <input
-                              type="checkbox"
-                              checked={marcado}
-                              onChange={() => {}}
-                            />
-                          </td>
                           <td className="p-2.5 text-gray-800">{c.id}</td>
                           <td className="p-2.5 font-medium text-gray-900">
                             {apellido}
@@ -478,6 +529,24 @@ export default function EvaluarCandidatosCDU025({
                 </table>
               </div>
             )}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={agregarAEvaluar}
+                disabled={marcadosBuscar.length === 0}
+                className="bg-emerald-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition disabled:opacity-50"
+              >
+                Agregar
+              </button>
+              <button
+                type="button"
+                onClick={agregarTodos}
+                disabled={candidatosEncontrados.length === 0}
+                className="bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-emerald-800 transition disabled:opacity-50"
+              >
+                Agregar todos
+              </button>
+            </div>
           </div>
           <FieldError messages={erroresCampo.candidatos} />
 
@@ -513,17 +582,24 @@ export default function EvaluarCandidatosCDU025({
                           setMarcadosAEvaluar
                         )
                       }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          toggleMarcado(
+                            c.id,
+                            marcadosAEvaluar,
+                            setMarcadosAEvaluar
+                          );
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={marcado}
                       className={`flex items-center justify-between px-3 py-2 cursor-pointer ${
                         marcado ? "bg-red-50" : ""
                       }`}
                     >
                       <span className="text-gray-900">
-                        <input
-                          type="checkbox"
-                          checked={marcado}
-                          onChange={() => {}}
-                          className="mr-2"
-                        />
                         {c.nombre} (DNI: {c.dni})
                       </span>
                       {idsConCuestionarioActivo.has(c.id) && (
@@ -608,12 +684,16 @@ export default function EvaluarCandidatosCDU025({
            {competenciasSinFactor.length > 0 ? (
             <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 space-y-3">
               <p className="text-sm font-medium text-amber-950">
-                Las siguientes competencias no poseen al menos un factor
-                evaluable: {competenciasSinFactor.join(", ")}.
+                No se puede continuar con el puesto seleccionado:
               </p>
+              <ul className="list-disc pl-5 text-sm text-amber-950">
+                {competenciasSinFactor.map((problema) => (
+                  <li key={problema}>{problema}</li>
+                ))}
+              </ul>
               <button
                 type="button"
-                onClick={() => cancelarYVolver()}
+                onClick={() => setCompetenciasSinFactor([])}
                 className="bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-800 transition"
               >
                 Aceptar
