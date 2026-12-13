@@ -62,9 +62,10 @@ export default function DarDeAltaCompetenciaCDU013({
 
   const cargarResultados = async () => {
     if (resultados === null) return;
+    const criterio = filtro.trim();
 
     try {
-      setResultados(await onBuscarCompetencias(filtro.trim()));
+      setResultados(await onBuscarCompetencias(criterio));
     } catch (error) {
       setErrores([
         error instanceof Error
@@ -76,10 +77,11 @@ export default function DarDeAltaCompetenciaCDU013({
 
   const buscar = async (e: React.FormEvent) => {
     e.preventDefault();
+    const criterio = filtro.trim();
     setBuscando(true);
     setErrores([]);
     try {
-      setResultados(await onBuscarCompetencias(filtro.trim()));
+      setResultados(await onBuscarCompetencias(criterio));
     } catch (error) {
       setErrores([
         error instanceof Error

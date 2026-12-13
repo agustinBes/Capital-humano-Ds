@@ -119,7 +119,7 @@ export default function DarDeAltaFactorCDU017({
     const criterioFactor = filtroFactor.trim();
     const criterioCompetencia = filtroCompetencia.trim();
     if (!criterioFactor && !criterioCompetencia) {
-      setResultados(null);
+      setResultados([]);
       return;
     }
 
@@ -141,7 +141,7 @@ export default function DarDeAltaFactorCDU017({
     const criterioFactor = filtroFactor.trim();
     const criterioCompetencia = filtroCompetencia.trim();
     if (!criterioFactor && !criterioCompetencia) {
-      setResultados(null);
+      setResultados([]);
       setErrores(["Ingresá al menos un criterio de búsqueda."]);
       return;
     }
