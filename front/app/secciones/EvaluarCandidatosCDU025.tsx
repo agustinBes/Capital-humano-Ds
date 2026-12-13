@@ -21,12 +21,16 @@ export interface CuestionarioGeneradoCDU025 {
 }
 
 interface EvaluarCandidatosProps {
-  candidatos: Candidato[];
   puestos?: Puesto[];
   competencias?: Competencia[];
   factores?: Factor[];
   preguntas?: Pregunta[];
   candidatosConCuestionarioActivo?: number[];
+  onBuscarCandidatos: (filtros: {
+    apellido: string;
+    nombre: string;
+    numero: string;
+  }) => Promise<Candidato[]>;
   onCrearCuestionarios: (
     puestoId: number,
     candidatosIds: number[]
@@ -62,17 +66,16 @@ function separarApellidoNombre(nombreCompleto: string, apellidoActual: string): 
 }
 
 export default function EvaluarCandidatosCDU025({
-  candidatos,
   puestos = [],
   competencias = [],
   factores = [],
   preguntas = [],
   candidatosConCuestionarioActivo = [],
+  onBuscarCandidatos,
   onCrearCuestionarios,
   onExportarCandidatos,
   onSalir,
 }: EvaluarCandidatosProps) {
-  const candidatosActivos = candidatos;
   const puestosActivos = puestos.filter((p) => p.estado === "Activo");
 
   const [paso, setPaso] = useState<1 | 2 | 3 | 4>(1);
@@ -86,9 +89,15 @@ export default function EvaluarCandidatosCDU025({
     numero: string;
   } | null>(null);
 
+  const [candidatosEncontrados, setCandidatosEncontrados] = useState<
+    Candidato[]
+  >([]);
   const [marcadosBuscar, setMarcadosBuscar] = useState<number[]>([]);
-  const [aEvaluarIds, setAEvaluarIds] = useState<number[]>([]);
+  const [candidatosAEvaluar, setCandidatosAEvaluar] = useState<Candidato[]>(
+    []
+  );
   const [marcadosAEvaluar, setMarcadosAEvaluar] = useState<number[]>([]);
+  const [buscando, setBuscando] = useState(false);
 
   const [puestoId, setPuestoId] = useState<string>("");
   const [competenciasSinFactor, setCompetenciasSinFactor] = useState<string[]>(
@@ -111,29 +120,6 @@ export default function EvaluarCandidatosCDU025({
     ...candidatosConCuestionarioActivo,
   ]);
 
-  const candidatosEncontrados =
-    filtrosAplicados === null
-      ? []
-      : candidatosActivos.filter((c) => {
-          const { apellido, nombre } = separarApellidoNombre(
-            c.nombre,
-            c.apellido
-          );
-          const apeQ = filtrosAplicados.apellido.trim().toUpperCase();
-          const nomQ = filtrosAplicados.nombre.trim().toUpperCase();
-          const numQ = filtrosAplicados.numero.trim();
-
-          const okApe = !apeQ || apellido.includes(apeQ);
-          const okNom = !nomQ || nombre.includes(nomQ);
-          const okNum =
-            !numQ || String(c.id).includes(numQ) || c.dni.includes(numQ);
-          return okApe && okNom && okNum;
-        });
-
-  const candidatosAEvaluar = candidatosActivos.filter((c) =>
-    aEvaluarIds.includes(c.id)
-  );
-
   const puestoSeleccionado =
     puestosActivos.find((p) => String(p.id) === puestoId) ?? null;
 
@@ -149,16 +135,48 @@ export default function EvaluarCandidatosCDU025({
     );
   };
 
-  const buscarCandidatos = (e: React.FormEvent) => {
+  const buscarCandidatos = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numero = filtroNumero.trim();
+    if (numero && !/^\d+$/.test(numero)) {
+      setFiltrosAplicados({
+        apellido: filtroApellido,
+        nombre: filtroNombre,
+        numero: filtroNumero,
+      });
+      setCandidatosEncontrados([]);
+      setMarcadosBuscar([]);
+      setError("El número de candidato debe contener solo dígitos.");
+      return;
+    }
+
     setFiltrosAplicados({
       apellido: filtroApellido,
       nombre: filtroNombre,
       numero: filtroNumero,
     });
+    setCandidatosEncontrados([]);
     setMarcadosBuscar([]);
     setError(null);
     setAviso(null);
+    setBuscando(true);
+    try {
+      const resultados = await onBuscarCandidatos({
+        apellido: filtroApellido.trim(),
+        nombre: filtroNombre.trim(),
+        numero,
+      });
+      setCandidatosEncontrados(resultados);
+    } catch (error) {
+      setCandidatosEncontrados([]);
+      setError(
+        error instanceof Error
+          ? error.message
+          : "No se pudieron buscar los candidatos."
+      );
+    } finally {
+      setBuscando(false);
+    }
   };
 
   // Pasos 4, 4.A y 5: Agregar a "Candidatos a evaluar"
@@ -169,18 +187,28 @@ export default function EvaluarCandidatosCDU025({
     }
     setError(null);
     setAviso(null);
-    setAEvaluarIds((prev) => Array.from(new Set([...prev, ...marcadosBuscar])));
+    setCandidatosAEvaluar((prev) => {
+      const idsExistentes = new Set(prev.map((candidato) => candidato.id));
+      const seleccionados = candidatosEncontrados.filter((candidato) =>
+        marcadosBuscar.includes(candidato.id) && !idsExistentes.has(candidato.id)
+      );
+      return [...prev, ...seleccionados];
+    });
     setMarcadosBuscar([]);
   };
 
   const agregarTodos = () => {
     setError(null);
     setAviso(null);
-    setAEvaluarIds((prev) =>
-      Array.from(
-        new Set([...prev, ...candidatosEncontrados.map((candidato) => candidato.id)])
-      )
-    );
+    setCandidatosAEvaluar((prev) => {
+      const idsExistentes = new Set(prev.map((candidato) => candidato.id));
+      return [
+        ...prev,
+        ...candidatosEncontrados.filter(
+          (candidato) => !idsExistentes.has(candidato.id)
+        ),
+      ];
+    });
     setMarcadosBuscar([]);
   };
 
@@ -193,15 +221,15 @@ export default function EvaluarCandidatosCDU025({
       return;
     }
     setError(null);
-    setAEvaluarIds((prev) =>
-      prev.filter((id) => !marcadosAEvaluar.includes(id))
+    setCandidatosAEvaluar((prev) =>
+      prev.filter((candidato) => !marcadosAEvaluar.includes(candidato.id))
     );
     setMarcadosAEvaluar([]);
   };
 
   // Pasos 6 y 6.A: Siguiente hacia Evaluación de Candidatos
   const irAPaso2 = () => {
-    if (aEvaluarIds.length === 0) {
+    if (candidatosAEvaluar.length === 0) {
       setError("Se debe seleccionar uno o más candidatos.");
       return;
     }
@@ -377,8 +405,9 @@ export default function EvaluarCandidatosCDU025({
     setFiltroNombre("");
     setFiltroNumero("");
     setFiltrosAplicados(null);
+    setCandidatosEncontrados([]);
     setMarcadosBuscar([]);
-    setAEvaluarIds([]);
+    setCandidatosAEvaluar([]);
     setMarcadosAEvaluar([]);
     setPuestoId("");
     setCompetenciasSinFactor([]);
@@ -445,16 +474,17 @@ export default function EvaluarCandidatosCDU025({
                   type="text"
                   value={filtroNumero}
                   onChange={(e) => setFiltroNumero(e.target.value)}
-                  placeholder="Ej: 1 o 30111222"
+                  placeholder="Ej: 1"
                   className="w-full border p-2 rounded text-black bg-white"
                 />
               </div>
             </div>
             <button
               type="submit"
+              disabled={buscando}
               className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
             >
-              Buscar
+              {buscando ? "Buscando..." : "Buscar"}
             </button>
           </form>
 
@@ -470,7 +500,11 @@ export default function EvaluarCandidatosCDU025({
                 Ingresá criterios de búsqueda y presioná Buscar para ver
                 candidatos.
               </p>
-            ) : candidatosEncontrados.length === 0 ? (
+            ) : buscando ? (
+              <p className="text-sm text-gray-500 italic">
+                Buscando candidatos...
+              </p>
+            ) : error ? null : candidatosEncontrados.length === 0 ? (
               <MensajeInformativo>
                 No se encontraron candidatos con esos filtros.
               </MensajeInformativo>

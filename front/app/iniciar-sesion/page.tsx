@@ -207,14 +207,12 @@ export default function HomePage() {
 
   const cargarListasConsultor = async (tokenSesion: string) => {
     const [
-      candidatosDto,
       puestosDto,
       competenciasDto,
       factoresDto,
       opcionesDto,
       cuestionariosDto,
     ] = await Promise.all([
-      backendJson<CandidatoDto[]>("/gestionar-candidatos/lista", tokenSesion),
       backendJson<PuestoDto[]>("/gestionar-puestos/lista", tokenSesion),
       backendJson<CompetenciaDto[]>(
         "/gestionar-competencias/lista",
@@ -237,7 +235,6 @@ export default function HomePage() {
       tokenSesion
     );
 
-    setCandidatos(candidatosDto.map(mapearCandidato));
     setPuestos(puestosDto.map(mapearPuesto));
     setCompetencias(competenciasDto.map(mapearCompetencia));
     setFactores(factoresDto.map(mapearFactor));
@@ -390,6 +387,29 @@ export default function HomePage() {
       }
     }
     setCandidatos(resultados.map(mapearCandidato));
+  };
+
+  const buscarCandidatosEvaluacion = async (filtros: {
+    apellido: string;
+    nombre: string;
+    numero: string;
+  }): Promise<Candidato[]> => {
+    const query = new URLSearchParams();
+    if (filtros.apellido) query.set("apellido", filtros.apellido);
+    if (filtros.nombre) query.set("nombre", filtros.nombre);
+    if (filtros.numero) query.set("id", filtros.numero);
+
+    const ruta = query.toString()
+      ? `/gestionar-candidatos/buscar?${query.toString()}`
+      : "/gestionar-candidatos/lista";
+
+    try {
+      const datos = await backendJson<CandidatoDto[]>(ruta, exigirToken());
+      return datos.map(mapearCandidato);
+    } catch (error) {
+      if (error instanceof BackendApiError && error.status === 404) return [];
+      throw error;
+    }
   };
 
   const buscarPreguntasGestion = async (filtros: {
@@ -807,11 +827,11 @@ export default function HomePage() {
 
             {seccion === "evaluar" && (
               <EvaluarCandidatosCDU025
-                candidatos={candidatos}
                 puestos={puestos}
                 competencias={competencias}
                 factores={factores}
                 preguntas={preguntas}
+                onBuscarCandidatos={buscarCandidatosEvaluacion}
                 candidatosConCuestionarioActivo={
                   candidatosConCuestionarioActivo
                 }
