@@ -12,11 +12,23 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-
+/**
+ * Define las reglas de acceso público y protegido de la API.
+ *
+ * @author Besigniano Agustin
+ * @since 1.1
+ */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
 
+    /**
+     * Configura rutas públicas, incluida la documentación OpenAPI.
+     *
+     * @param http configuración HTTP de Spring Security.
+     * @return cadena de filtros para las rutas públicas.
+     * @throws Exception si falla la configuración de seguridad.
+     */
     @Bean
     @Order(1)
     public SecurityFilterChain publicFilterChain(HttpSecurity http) throws Exception {
@@ -39,6 +51,13 @@ public class SecurityConfiguration {
         return http.build();
     }
 
+    /**
+     * Protege los endpoints de la aplicación mediante JWT y sus roles o autoridades.
+     *
+     * @param http configuración HTTP de Spring Security.
+     * @return cadena de filtros para las rutas protegidas.
+     * @throws Exception si falla la configuración de seguridad.
+     */
     @Bean
     @Order(2)
     public SecurityFilterChain protectedFilterChain(HttpSecurity http) throws Exception {
@@ -70,6 +89,12 @@ public class SecurityConfiguration {
 
         return http.build();
     }
+
+    /**
+     * Convierte las autoridades incluidas en el JWT en permisos de Spring Security.
+     *
+     * @return conversor de autenticación JWT configurado para la propiedad {@code authorities}.
+     */
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
 

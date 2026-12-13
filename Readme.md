@@ -40,22 +40,48 @@ Otras dependencias vienen por defecto con el inicializador de spring como jackso
 --- 
 ## Requisitos Previos
 
-Precisara Next.js por lo cual debera instalar NodeJS ( es importante aclarar que Next.js requiere
-la versión 20.9 o superior de nodeJS), el mismo se puede descargar desde el siguiente link:
-https://nodejs.org/en/download
+Para compilar y ejecutar el backend se requiere **JDK 25 como mínimo**
 
-Ejectar el instalador del gestor de paquetes que usaremos
-``` Instalador
-npm install -g pnpm
- pnpm i
-pnpm dev
+El backend utiliza **Spring Boot 4.1.1**  Para crear o consultar la configuración inicial del proyecto puede utilizarse
+[Spring Initializr](https://start.spring.io/).
+
+La base de datos requerida es **PostgreSQL 19**. Descargue el instalador desde la página
+[oficial de descargas de PostgreSQL](https://www.postgresql.org/download/).
+
+El frontend requiere **Node.js 20.9 o superior**, que puede descargarse desde
+[nodejs.org](https://nodejs.org/en/download). El gestor de paquetes utilizado es npm.
+
+Verifique las instalaciones desde una terminal:
+puede que se requiera configurar algunos PATH y variables de entorno para que el sistema reconozca esos comandos
+```bash
+java -version
+node --version
+npm --version
 ```
 
-### Orden de mérito
+## Configuración del frontend
 
-Al emitir una orden de mérito, el frontend muestra en pantalla el PDF devuelto por el
-backend y ofrece el botón **Descargar PDF**. La descarga es opcional; la vista previa se
-mantiene en la pantalla.
+El frontend es una aplicación desarrollada con **Next.js 13.5.1**, React 18 y TypeScript.
+Para los componentes visuales también incorpora **React-Bootstrap** y Bootstrap.
+
+Desde la carpeta `front`, instale las dependencias indicadas en `package-lock.json` y ejecute
+el servidor de desarrollo:
+
+```bash
+cd front
+npm ci
+npm run dev
+```
+
+La aplicación estará disponible en [http://localhost:3000](http://localhost:3000). Para detener
+el servidor, utilice `Ctrl+C`.
+
+El frontend actualmente se conecta al backend mediante la URL fija `http://localhost:8080`,
+configurada en `front/modelos/backend-api.ts`; no hay una variable de entorno de frontend
+definida para esa dirección. En un despliegue donde el backend no esté en esa dirección,
+actualice dicha URL antes de compilar el frontend.
+
+
 
 ## 🗄️ Configuración de la capa de persistencia
 
@@ -122,4 +148,88 @@ Una vez se hayan configurado estos datos ya esta disponible el servidor para ser
 Pueden realizar peticiones desde alguna herramienta como INSOMNIA o Postman
 Tambien puede usar la que genera swagger-ui 
 
-### Producción y documentación
+## Generar y consultar la documentación de la API
+
+El backend incorpora Springdoc OpenAPI (`springdoc-openapi-starter-webmvc-ui`). La
+documentación se genera automáticamente mientras la aplicación está en ejecución; no hace
+falta generar un archivo por separado. Inicie el backend siguiendo la configuración de la capa
+de persistencia y abra:
+
+- [Swagger UI](http://localhost:8080/swagger-ui/index.html) para explorar y probar los endpoints.
+- [Especificación OpenAPI en JSON](http://localhost:8080/v3/api-docs) para consultar o importar
+  la definición de la API en otra herramienta.
+
+## Generar y consultar Javadoc
+
+Para generar la documentación HTML de las clases y métodos Java, ejecute Maven desde la carpeta
+`backend`:
+
+```bash
+./mvnw javadoc:javadoc "-Ddoclint=none"
+```
+
+En Windows, utilice `mvnw.cmd javadoc:javadoc "-Ddoclint=none"`. Esta opción permite generar
+el HTML sin detener el proceso por documentación incompleta; pueden mostrarse avisos por
+referencias o etiquetas inválidas en comentarios existentes.
+
+Al finalizar, abra `backend/target/reports/apidocs/index.html` en un navegador para consultar
+la documentación generada.
+
+## Correr las pruebas
+
+Desde la carpeta `backend`, ejecute las pruebas automatizadas con Maven:
+
+```bash
+./mvnw test
+```
+
+En Windows, utilice `mvnw.cmd test`. Maven ejecuta las pruebas disponibles en el módulo y
+guarda los reportes en `backend/target/surefire-reports/`.
+
+El frontend no tiene actualmente un framework ni un script de pruebas configurado en
+`package.json`. Como verificación estática puede ejecutar `npm run lint` desde `front`; este
+comando revisa el código, pero no reemplaza pruebas automatizadas.
+
+### Producción
+
+Antes de ejecutar la aplicación en producción, instale PostgreSQL 19 y siga los pasos de
+configuración de la capa de persistencia indicados anteriormente. Configure en el entorno del
+sistema las variables `DB_capital_humano` y `DB_capital_humano_pass` con el usuario y la
+contraseña de PostgreSQL. No incluya credenciales reales en el repositorio. La aplicación
+escucha por defecto en el puerto `8080`; Flyway aplica las migraciones al iniciar y Hibernate
+valida el esquema existente.
+
+#### Empaquetar y ejecutar el backend
+
+Desde la raíz del repositorio, genere el JAR ejecutable con el Maven Wrapper:
+
+```bash
+cd backend
+./mvnw clean package
+```
+
+En Windows puede utilizar `mvnw.cmd clean package` en lugar de `./mvnw clean package`.
+El artefacto se genera en `backend/target/consultora-rrhh-0.0.1-SNAPSHOT.jar`. Configure las
+variables de entorno de la base de datos en el mismo entorno donde se ejecutará el proceso y
+luego inicie el backend:
+
+```bash
+java -jar target/consultora-rrhh-0.0.1-SNAPSHOT.jar
+```
+
+#### Compilar y ejecutar el frontend
+
+Configure primero la dirección del backend en `front/modelos/backend-api.ts` si no corresponde
+a `http://localhost:8080`. Desde la carpeta `front`, instale las dependencias, genere la
+versión de producción e iníciela:
+
+```bash
+cd front
+npm ci
+npm run build
+npm run start
+```
+
+Next.js inicia por defecto el frontend en el puerto `3000`. El backend y el frontend se ejecutan
+como procesos separados; ambos deben permanecer en ejecución y el navegador debe poder acceder
+a la dirección del backend configurada en el frontend.

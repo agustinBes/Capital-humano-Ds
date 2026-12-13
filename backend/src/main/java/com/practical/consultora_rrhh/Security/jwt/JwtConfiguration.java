@@ -14,11 +14,22 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Configura la codificación y validación de tokens JWT con HMAC-SHA256.
+ *
+ * @author Besigniano Agustin
+ * @since 1.1
+ */
 @Configuration
 public class JwtConfiguration {
     @Value("${spring.security.oauth2.resourceserver.jwt.secret-key}")
     private String jwtSecret;
 
+    /**
+     * Crea el codificador que firma tokens con el secreto configurado.
+     *
+     * @return codificador JWT basado en HMAC-SHA256.
+     */
     @Bean
     public JwtEncoder jwtEncoder() {
         SecretKey secretKey = new SecretKeySpec(
@@ -31,6 +42,11 @@ public class JwtConfiguration {
         );
     }
 
+    /**
+     * Crea el decodificador que valida tokens con el mismo secreto.
+     *
+     * @return decodificador JWT basado en HMAC-SHA256.
+     */
     @Bean
     public JwtDecoder jwtDecoder() {
         SecretKey secretKey = new SecretKeySpec(

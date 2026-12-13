@@ -19,7 +19,11 @@ import org.springframework.stereotype.Service;
 import javax.print.DocFlavor;
 import java.util.List;
 import java.util.Optional;
-
+/**
+ * Servicio que proporciona metodos sobre los consultores del sistema, la autenticacion y la obtencion de uno
+ * @author Besigniano Agustin
+ * @since 1.1
+ */
 @Service
 public class Serviceusuario implements Iconsultor {
     private final consultorRepository consultor;
@@ -31,12 +35,20 @@ private final CifradorAES cifrador;
 
     }
 
-
+/**
+ * obtener un consultor mediante su identificador unico en el sistema
+ */
     @Override
     public Consultor obtenerConsultor(Long id) {
         return consultor.findById(id).orElseThrow(() -> new EntityNotFoundException("No existe el consultor en el sistema"));
     }
-
+/**
+ * Proceso de autenticacion del consultor
+ * Las claves en el sistema usan un cifradoAES con un clave del archivo de propiedades
+ * por lo que se debe recuperar la entidad y descifrarla para compararla con la recibida por parametro
+ * 
+ * 
+ */
     @Override
     public consultorDto autenticarConsultor(consultorDtoAuth dto) {
 

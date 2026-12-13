@@ -14,6 +14,12 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 
+/**
+ * Cifra y descifra texto usando AES en modo GCM.
+ *
+ * @author Besigniano Agustin
+ * @since 1.1
+ */
 @Component
 public class CifradorAES {
 
@@ -23,6 +29,11 @@ public class CifradorAES {
     private final SecretKeySpec clave;
     private final SecureRandom secureRandom = new SecureRandom();
 
+    /**
+     * Deriva la clave AES a partir del secreto configurado.
+     *
+     * @param claveBase64 secreto usado para generar la clave de cifrado.
+     */
     public CifradorAES(@Value("${aes.secret.key}") String claveBase64) {
 
         try {
@@ -39,6 +50,12 @@ public class CifradorAES {
         }
     }
 
+    /**
+     * Cifra texto y devuelve el nonce junto con el contenido cifrado en Base64.
+     *
+     * @param texto contenido original.
+     * @return contenido cifrado en Base64.
+     */
     public String cifrar(String texto) {
 
         try {
@@ -69,6 +86,12 @@ public class CifradorAES {
         }
     }
 
+    /**
+     * Descifra el contenido Base64 generado por {@link #cifrar(String)}.
+     *
+     * @param textoCifrado contenido cifrado en Base64.
+     * @return texto original.
+     */
     public String descifrar(String textoCifrado) {
 
         try {
