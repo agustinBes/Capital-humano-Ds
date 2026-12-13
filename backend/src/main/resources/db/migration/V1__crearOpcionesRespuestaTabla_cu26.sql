@@ -1,4 +1,4 @@
-CREATE EXTENSION unaccent;
+CREATE EXTENSION IF NOT EXISTS unaccent;
 CREATE TABLE opcion_respuesta (
                                   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                                   nombre      VARCHAR(50) NOT NULL ,
