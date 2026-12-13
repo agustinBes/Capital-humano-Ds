@@ -385,6 +385,24 @@ export default function HomePage() {
     setCandidatos(resultados.map(mapearCandidato));
   };
 
+  const buscarPreguntasGestion = async (filtros: {
+    competencia: string;
+    factor: string;
+    pregunta: string;
+  }): Promise<Pregunta[]> => {
+    const query = new URLSearchParams(filtros);
+    try {
+      const datos = await backendJson<PreguntaDto[]>(
+        `/gestionar-preguntas/buscar/?${query.toString()}`,
+        exigirToken()
+      );
+      return datos.map((pregunta) => mapearPregunta(pregunta, opcionesRespuesta));
+    } catch (error) {
+      if (error instanceof BackendApiError && error.status === 404) return [];
+      throw error;
+    }
+  };
+
   const importarCandidatos = async (archivo: File | null) => {
     if (!archivo) throw new Error("Seleccioná un archivo CSV antes de importar.");
     const formulario = new FormData();
@@ -814,6 +832,7 @@ export default function HomePage() {
                 factores={factores}
                 opcionesCargadas={opcionesActivas.length > 0}
                 gruposOpciones={gruposOpciones}
+                onBuscarPreguntas={buscarPreguntasGestion}
                 onActualizarPreguntas={actualizarPreguntas}
                 onSalir={() => setSeccion("inicio")}
               />

@@ -48,6 +48,11 @@ export interface OpcionPonderada {
     usuarioActual?: string;
     opcionesCargadas?: boolean;
     gruposOpciones?: GrupoOpcionesRespuesta[];
+    onBuscarPreguntas: (filtros: {
+      competencia: string;
+      factor: string;
+      pregunta: string;
+    }) => Promise<Pregunta[]>;
     onActualizarPreguntas: (lista: Pregunta[]) => Promise<void>;
     onSalir: () => void;
   }
@@ -66,27 +71,6 @@ const CRITERIOS_VACIOS: CriteriosPregunta = {
   nombre: "",
 };
 
-function filtrarPreguntas(
-  lista: Pregunta[],
-  criterios: CriteriosPregunta,
-  nombreCompetencia: (id: number) => string,
-  nombreFactor: (id: number) => string
-): Pregunta[] {
-  const comp = criterios.competencia.trim().toLowerCase();
-  const fac = criterios.factor.trim().toLowerCase();
-  const nom = criterios.nombre.trim().toLowerCase();
-
-  return lista.filter((p) => {
-    if (p.estado !== "Activa") return false;
-    const okComp =
-      !comp || nombreCompetencia(p.competenciaId).toLowerCase().includes(comp);
-    const okFac =
-      !fac || nombreFactor(p.factorId).toLowerCase().includes(fac);
-    const okNom = !nom || p.nombre.toLowerCase().includes(nom);
-    return okComp && okFac && okNom;
-  });
-}
-
 export default function GestionarPreguntasCDU020({
   preguntas,
   competencias,
@@ -94,6 +78,7 @@ export default function GestionarPreguntasCDU020({
   usuarioActual = "CONSULTOR",
   opcionesCargadas = true,
   gruposOpciones = [],
+  onBuscarPreguntas,
   onActualizarPreguntas,
   onSalir,
 }: GestionarPreguntasProps) {
@@ -110,6 +95,8 @@ export default function GestionarPreguntasCDU020({
       useState<CriteriosPregunta>(CRITERIOS_VACIOS);
     const [criteriosAplicados, setCriteriosAplicados] =
       useState<CriteriosPregunta | null>(null);
+    const [resultados, setResultados] = useState<Pregunta[]>([]);
+    const [buscando, setBuscando] = useState(false);
     const [seleccionadaId, setSeleccionadaId] = useState<number | null>(null);
   
     const [subflujo, setSubflujo] = useState<SubflujoPregunta>(null);
@@ -146,16 +133,6 @@ export default function GestionarPreguntasCDU020({
       ponderaciones: ["ponderacion", "ponderación"],
     });
   
-    const resultados =
-      criteriosAplicados === null
-        ? []
-        : filtrarPreguntas(
-            preguntas,
-            criteriosAplicados,
-            obtenerNombreCompetencia,
-            obtenerNombreFactor
-          );
-  
     const preguntaSeleccionada =
       resultados.find((p) => p.id === seleccionadaId) ?? null;
   
@@ -184,7 +161,28 @@ export default function GestionarPreguntasCDU020({
       setError(null);
     };
   
-    const buscarPreguntas = (e: React.FormEvent) => {
+    const consultarPreguntas = (filtros: CriteriosPregunta) =>
+      onBuscarPreguntas({
+        competencia: filtros.competencia.trim(),
+        factor: filtros.factor.trim(),
+        pregunta: filtros.nombre.trim(),
+      });
+
+    const refrescarResultados = async () => {
+      if (criteriosAplicados === null) return;
+      try {
+        setResultados(await consultarPreguntas(criteriosAplicados));
+      } catch (error) {
+        setResultados([]);
+        setError(
+          error instanceof Error
+            ? `La operación se guardó, pero no se pudo actualizar la búsqueda: ${error.message}`
+            : "La operación se guardó, pero no se pudo actualizar la búsqueda."
+        );
+      }
+    };
+
+    const buscarPreguntas = async (e: React.FormEvent) => {
       e.preventDefault();
       const tieneAlMenosUno =
         criterios.competencia.trim() !== "" ||
@@ -201,7 +199,22 @@ export default function GestionarPreguntasCDU020({
       setError(null);
       setAviso(null);
       setSeleccionadaId(null);
-      setCriteriosAplicados({ ...criterios });
+      setCriteriosAplicados(null);
+      setResultados([]);
+      setBuscando(true);
+      try {
+        const encontrados = await consultarPreguntas(criterios);
+        setResultados(encontrados);
+        setCriteriosAplicados({ ...criterios });
+      } catch (error) {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "No se pudieron buscar las preguntas."
+        );
+      } finally {
+        setBuscando(false);
+      }
     };
   
     const abrirNuevo = () => {
@@ -405,6 +418,7 @@ export default function GestionarPreguntasCDU020({
         }
         setErroresSubflujo([]);
         setCreadaNombre(nombre);
+        await refrescarResultados();
         return;
       }
   
@@ -435,6 +449,7 @@ export default function GestionarPreguntasCDU020({
         }
         setAviso("La operación ha culminado con éxito");
         limpiarSubflujo();
+        await refrescarResultados();
         }
           };
         
@@ -497,6 +512,7 @@ export default function GestionarPreguntasCDU020({
             setCartelEliminada(
               `Los datos de la pregunta ${nombreEliminada} han sido eliminados del sistema.`
             );
+            await refrescarResultados();
           };
         
           // 3.A: CANCELAR -> datos intactos, termina el CU
@@ -631,9 +647,10 @@ export default function GestionarPreguntasCDU020({
               <div className="flex flex-wrap gap-3">
                 <button
                   type="submit"
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+                  disabled={buscando}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition disabled:opacity-50"
                 >
-                  Buscar
+                  {buscando ? "Buscando..." : "Buscar"}
                 </button>
 
                 <button
@@ -995,7 +1012,9 @@ export default function GestionarPreguntasCDU020({
 
             {criteriosAplicados === null ? (
               <p className="text-sm text-gray-500 italic">
-                Ingresá al menos un criterio y presioná Buscar, o presioná Nuevo.
+                {buscando
+                  ? "Buscando preguntas..."
+                  : "Ingresá al menos un criterio y presioná Buscar, o presioná Nuevo."}
               </p>
             ) : resultados.length === 0 ? (
               <p className="text-sm text-gray-500 italic">
