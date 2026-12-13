@@ -19,12 +19,14 @@ export interface Competencia {
 interface DarDeAltaCompetenciaProps {
   competencias: Competencia[];
   onActualizarCompetencias: (lista: Competencia[]) => Promise<void>;
+  onBuscarCompetencias: (criterio: string) => Promise<Competencia[]>;
   onCerrar: (mensaje?: string) => void;
 }
 
 export default function DarDeAltaCompetenciaCDU013({
   competencias,
   onActualizarCompetencias,
+  onBuscarCompetencias,
   onCerrar,
 }: DarDeAltaCompetenciaProps) {
   const [codigo, setCodigo] = useState("");
@@ -33,6 +35,12 @@ export default function DarDeAltaCompetenciaCDU013({
   const [tipo, setTipo] = useState<Competencia["tipo"] | "">("");
   const [errores, setErrores] = useState<string[]>([]);
   const [creadaNombre, setCreadaNombre] = useState<string | null>(null);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [filtro, setFiltro] = useState("");
+  const [resultados, setResultados] = useState(competencias);
+  const [buscando, setBuscando] = useState(false);
+  const [idBaja, setIdBaja] = useState<number | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(errores, {
       codigo: ["codigo", "código"],
@@ -46,6 +54,36 @@ export default function DarDeAltaCompetenciaCDU013({
     setDescripcion("");
     setTipo("");
     setErrores([]);
+    setEditandoId(null);
+  };
+
+  const cargarResultados = async () => {
+    try {
+      setResultados(await onBuscarCompetencias(filtro.trim()));
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudieron actualizar las competencias listadas.",
+      ]);
+    }
+  };
+
+  const buscar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBuscando(true);
+    setErrores([]);
+    try {
+      setResultados(await onBuscarCompetencias(filtro.trim()));
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudieron buscar las competencias.",
+      ]);
+    } finally {
+      setBuscando(false);
+    }
   };
 
   const confirmarAlta = async (e: React.FormEvent) => {
@@ -68,10 +106,11 @@ export default function DarDeAltaCompetenciaCDU013({
 
     // 2.B: código y/o nombre ya existe
     const codigoExiste = competencias.some(
-      (c) => c.codigo.trim().toUpperCase() === cod
+      (c) =>
+        c.id !== editandoId && c.codigo.trim().toUpperCase() === cod
     );
     const nombreExiste = competencias.some(
-      (c) => c.nombre.trim().toUpperCase() === nom
+      (c) => c.id !== editandoId && c.nombre.trim().toUpperCase() === nom
     );
 
     if (codigoExiste || nombreExiste) {
@@ -79,6 +118,33 @@ export default function DarDeAltaCompetenciaCDU013({
       if (codigoExiste) duplicados.push(`El código "${cod}" ya existe.`);
       if (nombreExiste) duplicados.push(`El nombre "${nom}" ya existe.`);
       setErrores(duplicados);
+      return;
+    }
+
+    if (editandoId !== null) {
+      const actual = competencias.find((c) => c.id === editandoId);
+      if (!actual) {
+        setErrores(["No se encontró la competencia que se intenta modificar."]);
+        return;
+      }
+
+      const actualizada = { ...actual, nombre: nom, descripcion: desc };
+      try {
+        await onActualizarCompetencias(
+          competencias.map((c) => (c.id === editandoId ? actualizada : c))
+        );
+      } catch (error) {
+        setErrores([
+          error instanceof Error
+            ? error.message
+            : "No se pudo actualizar la competencia.",
+        ]);
+        return;
+      }
+      setAviso(`Se actualizaron los datos de "${nom}".`);
+      setCreadaNombre(null);
+      resetearCampos();
+      await cargarResultados();
       return;
     }
 
@@ -103,12 +169,53 @@ export default function DarDeAltaCompetenciaCDU013({
     }
     setErrores([]);
     setCreadaNombre(nom);
+    setAviso(null);
+    await cargarResultados();
+  };
+
+  const iniciarEdicion = (competencia: Competencia) => {
+    setEditandoId(competencia.id);
+    setCodigo(competencia.codigo);
+    setNombre(competencia.nombre);
+    setDescripcion(competencia.descripcion);
+    setTipo(competencia.tipo);
+    setCreadaNombre(null);
+    setAviso(null);
+    setErrores([]);
+  };
+
+  const confirmarBaja = async () => {
+    const competencia = competencias.find((c) => c.id === idBaja);
+    if (!competencia) {
+      setErrores(["No se encontró la competencia que se intenta eliminar."]);
+      return;
+    }
+
+    try {
+      await onActualizarCompetencias(
+        competencias.map((c) =>
+          c.id === idBaja ? { ...c, estado: "Dada de baja" } : c
+        )
+      );
+      setErrores([]);
+      setAviso(`Se dio de baja la competencia "${competencia.nombre}".`);
+      setIdBaja(null);
+      if (editandoId === competencia.id) resetearCampos();
+      await cargarResultados();
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudo eliminar la competencia.",
+      ]);
+    }
   };
 
   // 5.A: eligió "SI" -> vuelve al paso 1
   const cargarOtra = () => {
     resetearCampos();
     setCreadaNombre(null);
+    setAviso(null);
   };
 
   // 5: eligió "NO" -> termina el CU
@@ -116,6 +223,7 @@ export default function DarDeAltaCompetenciaCDU013({
     const creada = creadaNombre;
     resetearCampos();
     setCreadaNombre(null);
+    setAviso(null);
     onCerrar(
       creada
         ? `CU013 finalizado: se dio de alta "${creada}".`
@@ -128,12 +236,16 @@ export default function DarDeAltaCompetenciaCDU013({
     setCreadaNombre(null);
     onCerrar("Saliste sin guardar los cambios.");
   };
+  const cancelarEdicion = () => {
+    resetearCampos();
+    setAviso(null);
+  };
   return (
     <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-bold text-gray-900">
-            Dar de alta Competencia (CDU 013)
+            Gestionar Competencias (CDU 013)
           </h2>
           <p className="text-xs text-gray-500">
             Actor: Consultor · Ingreso literal siempre en MAYÚSCULAS
@@ -144,6 +256,28 @@ export default function DarDeAltaCompetenciaCDU013({
           «extend» CDU013
         </span>
       </div>
+
+      {aviso && (
+        <p
+          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+          role="status"
+        >
+          {aviso}
+        </p>
+      )}
+
+      {erroresGenerales.length > 0 && (
+        <div
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          role="alert"
+        >
+          <ul className="list-disc space-y-1 pl-5">
+            {erroresGenerales.map((msg) => (
+              <li key={msg}>{msg}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {creadaNombre !== null ? (
         <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
@@ -177,6 +311,12 @@ export default function DarDeAltaCompetenciaCDU013({
         </div>
       ) : (
         <form onSubmit={confirmarAlta} noValidate className="space-y-4">
+          {editandoId !== null && (
+            <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
+              Se pueden modificar el nombre y la descripción. El código y el
+              tipo permanecen sin cambios.
+            </p>
+          )}
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-800">
@@ -185,6 +325,7 @@ export default function DarDeAltaCompetenciaCDU013({
               <input
                 type="text"
                 value={codigo}
+                disabled={editandoId !== null}
                 onChange={(e) => setCodigo(e.target.value.toUpperCase())}
                 placeholder="EJ: COMP-01"
                 className="w-full border p-2 rounded text-black bg-white uppercase"
@@ -227,6 +368,7 @@ export default function DarDeAltaCompetenciaCDU013({
             </label>
             <select
               value={tipo}
+              disabled={editandoId !== null}
               onChange={(e) =>
                 setTipo(e.target.value as Competencia["tipo"] | "")
               }
@@ -240,15 +382,6 @@ export default function DarDeAltaCompetenciaCDU013({
             <FieldError messages={erroresCampo.tipo} />
           </div>
 
-          {erroresGenerales.length > 0 && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
-              <ul className="list-disc pl-5 space-y-1">
-                {erroresGenerales.map((msg) => (
-                  <li key={msg}>{msg}</li>
-                ))}
-              </ul>
-            </div>
-          )}
           <ErrorFeedback errors={errores} />
 
           <div className="flex gap-3">
@@ -256,8 +389,18 @@ export default function DarDeAltaCompetenciaCDU013({
               type="submit"
               className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
             >
-              Aceptar
+              {editandoId === null ? "Aceptar" : "Guardar cambios"}
             </button>
+
+            {editandoId !== null && (
+              <button
+                type="button"
+                onClick={cancelarEdicion}
+                className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+              >
+                Cancelar edición
+              </button>
+            )}
 
             <button
               type="button"
@@ -269,6 +412,134 @@ export default function DarDeAltaCompetenciaCDU013({
           </div>
         </form>
       )}
+
+      <div className="space-y-4 border-t pt-5">
+        <div>
+          <h3 className="text-lg font-semibold text-gray-900">
+            Competencias registradas
+          </h3>
+          <p className="text-sm text-gray-600">
+            El código y el tipo no se modifican luego del alta.
+          </p>
+        </div>
+
+        <form onSubmit={buscar} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="search"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+            placeholder="Buscar por nombre"
+            aria-label="Buscar competencias por nombre"
+            className="min-w-0 flex-1 rounded border p-2 text-black"
+          />
+          <button
+            type="submit"
+            disabled={buscando}
+            className="rounded bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {buscando ? "Buscando..." : "Buscar"}
+          </button>
+          <button
+            type="button"
+            disabled={buscando}
+            onClick={() => {
+              setFiltro("");
+              setBuscando(true);
+              setErrores([]);
+              onBuscarCompetencias("")
+                .then(setResultados)
+                .catch((error: unknown) =>
+                  setErrores([
+                    error instanceof Error
+                      ? error.message
+                      : "No se pudieron cargar las competencias.",
+                  ])
+                )
+                .finally(() => setBuscando(false));
+            }}
+            className="rounded border px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50"
+          >
+            Listar todas
+          </button>
+        </form>
+
+        {resultados.length === 0 ? (
+          <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
+            No se encontraron competencias.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-600">
+                <tr>
+                  <th scope="col" className="px-3 py-2">Código</th>
+                  <th scope="col" className="px-3 py-2">Nombre</th>
+                  <th scope="col" className="px-3 py-2">Descripción</th>
+                  <th scope="col" className="px-3 py-2">Tipo</th>
+                  <th scope="col" className="px-3 py-2">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-gray-800">
+                {resultados.map((competencia) => (
+                  <tr key={competencia.id}>
+                    <td className="px-3 py-2">{competencia.codigo}</td>
+                    <td className="px-3 py-2 font-medium">
+                      {competencia.nombre}
+                    </td>
+                    <td className="max-w-sm px-3 py-2">
+                      {competencia.descripcion}
+                    </td>
+                    <td className="px-3 py-2">{competencia.tipo}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => iniciarEdicion(competencia)}
+                          className="rounded border border-blue-300 px-2 py-1 text-blue-700 hover:bg-blue-50"
+                        >
+                          Editar
+                        </button>
+                        {idBaja === competencia.id ? (
+                          <>
+                            <span className="basis-full text-xs text-red-700">
+                              ¿Confirmás dar de baja esta competencia?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={confirmarBaja}
+                              className="rounded bg-red-700 px-2 py-1 text-white hover:bg-red-800"
+                            >
+                              Confirmar baja
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIdBaja(null)}
+                              className="rounded border px-2 py-1"
+                            >
+                              No
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrores([]);
+                              setIdBaja(competencia.id);
+                            }}
+                            className="rounded border border-red-300 px-2 py-1 text-red-700 hover:bg-red-50"
+                          >
+                            Dar de baja
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

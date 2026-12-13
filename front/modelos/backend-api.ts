@@ -90,6 +90,14 @@ export type EvaluacionOrdenMeritoDto = {
   estado: string;
 };
 
+export type AuditoriaDto = {
+  id: number;
+  registro: string;
+  tipo: string;
+  fecha: string;
+  consultor: string;
+};
+
 export type FactorDto = {
   id: number;
   codigo: string;

@@ -50,6 +50,7 @@ export default function BarraNavegacion({
                   <Nav.Link eventKey="ordenMerito">
                     Emitir orden de mérito
                   </Nav.Link>
+                  <Nav.Link eventKey="auditorias">Auditorías</Nav.Link>
                   <Nav.Link eventKey="importar">Importar Candidatos</Nav.Link>
                   <NavDropdown
                     title="Gestores"
@@ -69,10 +70,10 @@ export default function BarraNavegacion({
                       Gestionar Puestos
                     </NavDropdown.Item>
                     <NavDropdown.Item eventKey="factores">
-                      Dar de alta Factor
+                      Gestionar Factores
                     </NavDropdown.Item>
                     <NavDropdown.Item eventKey="competencias">
-                      Dar de alta Competencia
+                      Gestionar Competencias
                     </NavDropdown.Item>
                     <NavDropdown.Item eventKey="opcionesRespuesta">
                       Opciones de Respuesta

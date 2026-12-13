@@ -22,6 +22,10 @@ interface DarDeAltaFactorProps {
   factores: Factor[];
   competencias: Competencia[];
   onActualizarFactores: (lista: Factor[]) => Promise<void>;
+  onBuscarFactores: (
+    factor: string,
+    competencia: string
+  ) => Promise<Factor[]>;
   onCerrar: (mensaje?: string) => void;
 }
 
@@ -29,6 +33,7 @@ export default function DarDeAltaFactorCDU017({
   factores,
   competencias,
   onActualizarFactores,
+  onBuscarFactores,
   onCerrar,
 }: DarDeAltaFactorProps) {
   const competenciasActivas = competencias.filter((c) => c.estado === "Activa");
@@ -40,6 +45,13 @@ export default function DarDeAltaFactorCDU017({
   const [nroOrden, setNroOrden] = useState<string>("");
   const [errores, setErrores] = useState<string[]>([]);
   const [creadoNombre, setCreadoNombre] = useState<string | null>(null);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [filtroFactor, setFiltroFactor] = useState("");
+  const [filtroCompetencia, setFiltroCompetencia] = useState("");
+  const [resultados, setResultados] = useState(factores);
+  const [buscando, setBuscando] = useState(false);
+  const [idBaja, setIdBaja] = useState<number | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(errores, {
       codigo: ["codigo", "código"],
@@ -55,7 +67,10 @@ export default function DarDeAltaFactorCDU017({
       ? []
       : factores
           .filter(
-            (f) => f.estado === "Activo" && f.competenciaId === compIdNum
+            (f) =>
+              f.id !== editandoId &&
+              f.estado === "Activo" &&
+              f.competenciaId === compIdNum
           )
           .map((f) => f.nroOrden)
           .sort((a, b) => a - b);
@@ -73,6 +88,7 @@ export default function DarDeAltaFactorCDU017({
     setCompetenciaId("");
     setNroOrden("");
     setErrores([]);
+    setEditandoId(null);
   };
 
   const cambiarCompetencia = (nuevoId: string) => {
@@ -83,11 +99,49 @@ export default function DarDeAltaFactorCDU017({
     }
     const idNum = Number(nuevoId);
     const usados = factores
-      .filter((f) => f.estado === "Activo" && f.competenciaId === idNum)
+      .filter(
+        (f) =>
+          f.id !== editandoId &&
+          f.estado === "Activo" &&
+          f.competenciaId === idNum
+      )
       .map((f) => f.nroOrden);
     let libre = 1;
     while (usados.includes(libre)) libre += 1;
     setNroOrden(String(libre));
+  };
+
+  const cargarResultados = async () => {
+    try {
+      setResultados(
+        await onBuscarFactores(filtroFactor.trim(), filtroCompetencia.trim())
+      );
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudieron actualizar los factores listados.",
+      ]);
+    }
+  };
+
+  const buscar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBuscando(true);
+    setErrores([]);
+    try {
+      setResultados(
+        await onBuscarFactores(filtroFactor.trim(), filtroCompetencia.trim())
+      );
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudieron buscar los factores.",
+      ]);
+    } finally {
+      setBuscando(false);
+    }
   };
 
   const confirmarAlta = async (e: React.FormEvent) => {
@@ -112,10 +166,10 @@ export default function DarDeAltaFactorCDU017({
 
     // 2.B: código y/o nombre ya existe
     const codigoExiste = factores.some(
-      (f) => f.codigo.trim().toUpperCase() === cod
+      (f) => f.id !== editandoId && f.codigo.trim().toUpperCase() === cod
     );
     const nombreExiste = factores.some(
-      (f) => f.nombre.trim().toUpperCase() === nom
+      (f) => f.id !== editandoId && f.nombre.trim().toUpperCase() === nom
     );
 
     if (codigoExiste || nombreExiste) {
@@ -129,6 +183,7 @@ export default function DarDeAltaFactorCDU017({
     // 2.C: nro de orden ya existe para la competencia seleccionada
     const ordenExiste = factores.some(
       (f) =>
+        f.id !== editandoId &&
         f.estado === "Activo" &&
         f.competenciaId === compIdNum &&
         f.nroOrden === ordenNum
@@ -138,6 +193,40 @@ export default function DarDeAltaFactorCDU017({
       setErrores([
         `El nro de orden ${ordenNum} ya existe para la competencia seleccionada.`,
       ]);
+      return;
+    }
+
+    if (editandoId !== null) {
+      const actual = factores.find((f) => f.id === editandoId);
+      if (!actual) {
+        setErrores(["No se encontró el factor que se intenta modificar."]);
+        return;
+      }
+
+      const actualizado: Factor = {
+        ...actual,
+        nombre: nom,
+        descripcion: desc,
+        competenciaId: compIdNum,
+        nroOrden: ordenNum,
+      };
+      try {
+        await onActualizarFactores(
+          factores.map((f) => (f.id === editandoId ? actualizado : f))
+        );
+      } catch (error) {
+        setErrores([
+          error instanceof Error
+            ? error.message
+            : "No se pudo actualizar el factor.",
+        ]);
+        return;
+      }
+      setErrores([]);
+      setAviso(`Se actualizaron los datos de "${nom}".`);
+      setCreadoNombre(null);
+      resetearCampos();
+      await cargarResultados();
       return;
     }
 
@@ -163,12 +252,54 @@ export default function DarDeAltaFactorCDU017({
     }
     setErrores([]);
     setCreadoNombre(nom);
+    setAviso(null);
+    await cargarResultados();
+  };
+
+  const iniciarEdicion = (factor: Factor) => {
+    setEditandoId(factor.id);
+    setCodigo(factor.codigo);
+    setNombre(factor.nombre);
+    setDescripcion(factor.descripcion);
+    setCompetenciaId(String(factor.competenciaId));
+    setNroOrden(String(factor.nroOrden));
+    setCreadoNombre(null);
+    setAviso(null);
+    setErrores([]);
+  };
+
+  const confirmarBaja = async () => {
+    const factor = factores.find((f) => f.id === idBaja);
+    if (!factor) {
+      setErrores(["No se encontró el factor que se intenta eliminar."]);
+      return;
+    }
+
+    try {
+      await onActualizarFactores(
+        factores.map((f) =>
+          f.id === idBaja ? { ...f, estado: "Dado de baja" } : f
+        )
+      );
+      setErrores([]);
+      setAviso(`Se dio de baja el factor "${factor.nombre}".`);
+      setIdBaja(null);
+      if (editandoId === factor.id) resetearCampos();
+      await cargarResultados();
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudo eliminar el factor.",
+      ]);
+    }
   };
 
   // 5.A: eligió "SI" -> vuelve al paso 1
   const cargarOtro = () => {
     resetearCampos();
     setCreadoNombre(null);
+    setAviso(null);
   };
 
   // 5: eligió "NO" -> termina el CU
@@ -176,6 +307,7 @@ export default function DarDeAltaFactorCDU017({
     const creado = creadoNombre;
     resetearCampos();
     setCreadoNombre(null);
+    setAviso(null);
     onCerrar(
       creado ? `CU017 finalizado: se dio de alta "${creado}".` : undefined
     );
@@ -184,7 +316,12 @@ export default function DarDeAltaFactorCDU017({
   const cancelar = () => {
     resetearCampos();
     setCreadoNombre(null);
+    setAviso(null);
     onCerrar("Saliste sin guardar los cambios.");
+  };
+  const cancelarEdicion = () => {
+    resetearCampos();
+    setAviso(null);
   };
   const opcionesOrden = Array.from(
     { length: Math.max(10, siguienteOrdenLibre + 2) },
@@ -196,7 +333,7 @@ export default function DarDeAltaFactorCDU017({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-bold text-gray-900">
-            Dar de alta Factor (CDU 017)
+            Gestionar Factores (CDU 017)
           </h2>
           <p className="text-xs text-gray-500">
             Actor: Consultor · Ingreso literal siempre en MAYÚSCULAS
@@ -207,6 +344,28 @@ export default function DarDeAltaFactorCDU017({
           «extend» CDU017
         </span>
       </div>
+
+      {aviso && (
+        <p
+          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+          role="status"
+        >
+          {aviso}
+        </p>
+      )}
+
+      {erroresGenerales.length > 0 && (
+        <div
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          role="alert"
+        >
+          <ul className="list-disc space-y-1 pl-5">
+            {erroresGenerales.map((msg) => (
+              <li key={msg}>{msg}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {competenciasActivas.length === 0 ? (
         <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 space-y-3">
@@ -254,6 +413,12 @@ export default function DarDeAltaFactorCDU017({
         </div>
       ) : (
         <form onSubmit={confirmarAlta} noValidate className="space-y-4">
+          {editandoId !== null && (
+            <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
+              Se pueden modificar el nombre, la descripción, la competencia y
+              el número de orden. El código permanece sin cambios.
+            </p>
+          )}
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-800">
@@ -262,6 +427,7 @@ export default function DarDeAltaFactorCDU017({
               <input
                 type="text"
                 value={codigo}
+                disabled={editandoId !== null}
                 onChange={(e) => setCodigo(e.target.value.toUpperCase())}
                 placeholder="EJ: FAC-01"
                 className="w-full border p-2 rounded text-black bg-white uppercase"
@@ -349,15 +515,6 @@ export default function DarDeAltaFactorCDU017({
             </div>
           </div>
 
-          {erroresGenerales.length > 0 && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
-              <ul className="list-disc pl-5 space-y-1">
-                {erroresGenerales.map((msg) => (
-                  <li key={msg}>{msg}</li>
-                ))}
-              </ul>
-            </div>
-          )}
           <ErrorFeedback errors={errores} />
 
           <div className="flex gap-3">
@@ -365,8 +522,18 @@ export default function DarDeAltaFactorCDU017({
               type="submit"
               className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
             >
-              Aceptar
+              {editandoId === null ? "Aceptar" : "Guardar cambios"}
             </button>
+
+            {editandoId !== null && (
+              <button
+                type="button"
+                onClick={cancelarEdicion}
+                className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+              >
+                Cancelar edición
+              </button>
+            )}
 
             <button
               type="button"
@@ -378,6 +545,151 @@ export default function DarDeAltaFactorCDU017({
           </div>
         </form>
       )}
+
+      <div className="space-y-4 border-t pt-5">
+        <div>
+          <h3 className="text-lg font-semibold text-gray-900">
+            Factores registrados
+          </h3>
+          <p className="text-sm text-gray-600">
+            La baja lógica de un factor también da de baja sus preguntas
+            asociadas.
+          </p>
+        </div>
+
+        <form onSubmit={buscar} className="grid gap-2 sm:grid-cols-3">
+          <input
+            type="search"
+            value={filtroFactor}
+            onChange={(e) => setFiltroFactor(e.target.value)}
+            placeholder="Nombre del factor"
+            aria-label="Buscar por nombre de factor"
+            className="min-w-0 rounded border p-2 text-black"
+          />
+          <input
+            type="search"
+            value={filtroCompetencia}
+            onChange={(e) => setFiltroCompetencia(e.target.value)}
+            placeholder="Competencia"
+            aria-label="Filtrar por nombre de competencia"
+            className="min-w-0 rounded border p-2 text-black"
+          />
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={buscando}
+              className="rounded bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {buscando ? "Buscando..." : "Buscar"}
+            </button>
+            <button
+              type="button"
+              disabled={buscando}
+              onClick={() => {
+                setFiltroFactor("");
+                setFiltroCompetencia("");
+                setBuscando(true);
+                setErrores([]);
+                onBuscarFactores("", "")
+                  .then(setResultados)
+                  .catch((error: unknown) =>
+                    setErrores([
+                      error instanceof Error
+                        ? error.message
+                        : "No se pudieron cargar los factores.",
+                    ])
+                  )
+                  .finally(() => setBuscando(false));
+              }}
+              className="rounded border px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50"
+            >
+              Listar todos
+            </button>
+          </div>
+        </form>
+
+        {resultados.length === 0 ? (
+          <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
+            No se encontraron factores.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-600">
+                <tr>
+                  <th scope="col" className="px-3 py-2">Código</th>
+                  <th scope="col" className="px-3 py-2">Nombre</th>
+                  <th scope="col" className="px-3 py-2">Descripción</th>
+                  <th scope="col" className="px-3 py-2">Competencia</th>
+                  <th scope="col" className="px-3 py-2">Orden</th>
+                  <th scope="col" className="px-3 py-2">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-gray-800">
+                {resultados.map((factor) => (
+                  <tr key={factor.id}>
+                    <td className="px-3 py-2">{factor.codigo}</td>
+                    <td className="px-3 py-2 font-medium">{factor.nombre}</td>
+                    <td className="max-w-sm px-3 py-2">
+                      {factor.descripcion}
+                    </td>
+                    <td className="px-3 py-2">
+                      {competencias.find(
+                        (c) => c.id === factor.competenciaId
+                      )?.nombre ?? "—"}
+                    </td>
+                    <td className="px-3 py-2">{factor.nroOrden}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => iniciarEdicion(factor)}
+                          className="rounded border border-blue-300 px-2 py-1 text-blue-700 hover:bg-blue-50"
+                        >
+                          Editar
+                        </button>
+                        {idBaja === factor.id ? (
+                          <>
+                            <span className="basis-full text-xs text-red-700">
+                              ¿Confirmás dar de baja este factor y sus
+                              preguntas?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={confirmarBaja}
+                              className="rounded bg-red-700 px-2 py-1 text-white hover:bg-red-800"
+                            >
+                              Confirmar baja
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIdBaja(null)}
+                              className="rounded border px-2 py-1"
+                            >
+                              No
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrores([]);
+                              setIdBaja(factor.id);
+                            }}
+                            className="rounded border border-red-300 px-2 py-1 text-red-700 hover:bg-red-50"
+                          >
+                            Dar de baja
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

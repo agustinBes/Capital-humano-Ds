@@ -1,0 +1,25 @@
+.myFooter{
+    min-height: 36px;
+    background-color: #00245a;
+    color: white;
+    display: flex;
+    padding: 0.5rem 1rem;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.myFooter span{
+    display: inline-flex;
+    align-items: center;
+}
+
+.myFooter a{
+    display: inline-flex;
+    align-items: center;
+    margin: 1px;
+}
+.myFooter a:hover{
+    transform: scale(1.15);
+}
