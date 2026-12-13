@@ -1,0 +1,24 @@
+.contenedor{
+    display: grid;
+   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 100vh;
+  grid-template-areas:
+    "header"
+    "contenido"
+    "footer";
+    overflow-x:none;
+}
+
+.header{
+    grid-area: header;
+    padding: 0.1rem;
+}
+.contenido{
+    grid-area: contenido;
+    display: flex;
+
+}
+.myFooter{
+    grid-area: footer;
+}

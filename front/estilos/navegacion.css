@@ -1,0 +1,46 @@
+@import url('https://fonts.googleapis.com/css2?family=Carter+One&display=swap');
+.navbar-custom, .navbarDropwdon {
+  background-color: #003a92;
+}
+.navbar-custom .navbar-toggler {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.navbar-custom .navbar-toggler-icon {
+  filter: invert(1);
+}
+.navbar-custom .nav-link,
+.navbar-custom .dropdown-toggle {
+  color: #ffffff;
+}
+.navbar-custom .nav-link:hover,
+.navbar-custom .nav-link:focus,
+.navbar-custom .dropdown-toggle:hover,
+.navbar-custom .dropdown-toggle:focus {
+  color: #4d0096;
+}
+.navbar-custom .nav-link:active,
+.navbar-custom .dropdown-toggle:active {
+  color: #4d0096;
+}
+.logo{
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    gap: 5px;
+}
+.navbar-custom .navbar-brand {
+  font-family: 'Carter One', cursive;
+  color: white;
+    word-spacing: 0.4rem;
+    letter-spacing: 0.4rem;
+    font-weight: 300;
+    font-size: 1.8rem;
+
+}
+@media (max-width: 1000px){
+    .navbar-custom .navbar-brand
+    {font-size: 1.6rem;
+    }
+    .logo{gap: 4px;}
+}
