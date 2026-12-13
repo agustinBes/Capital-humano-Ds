@@ -638,8 +638,9 @@ export default function HomePage() {
     const item = nueva ?? modificada;
     if (!item) return;
 
+    let mensajeBackend: string | undefined;
     if (item.estado !== "Activa") {
-      await backendText(
+      mensajeBackend = await backendText(
         `/opciones-de-respuesta/delete/${item.id}/responsable/${exigirIdConsultor()}`,
         sesion,
         { method: "DELETE" }
@@ -675,6 +676,7 @@ export default function HomePage() {
     setPreguntas(
       preguntasActualizadas.map((pregunta) => mapearPregunta(pregunta, grupos))
     );
+    return mensajeBackend;
   };
 
   const actualizarPreguntas = async (lista: Pregunta[]) => {

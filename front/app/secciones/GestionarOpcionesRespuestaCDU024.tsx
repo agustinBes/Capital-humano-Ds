@@ -19,7 +19,7 @@ interface GestionarOpcionesRespuestaProps {
   opcionesRespuesta: OpcionRespuestaGestion[];
   onActualizarOpcionesRespuesta: (
     lista: OpcionRespuestaGestion[]
-  ) => Promise<void>;
+  ) => Promise<string | undefined>;
   onSalir: () => void;
 }
 
@@ -132,7 +132,7 @@ export default function GestionarOpcionesRespuestaCDU024({
   };
 
   const agregarItem = () => {
-    const desc = nuevoItemTexto.trim().toUpperCase();
+    const desc = nuevoItemTexto.trim();
     const ordenNum = Number(nuevoItemOrden);
 
     if (
@@ -165,9 +165,8 @@ export default function GestionarOpcionesRespuestaCDU024({
   };
 
   const cambiarDescripcionItem = (idx: number, valor: string) => {
-    const upper = valor.toUpperCase();
     setFormItems((prev) =>
-      prev.map((it, i) => (i === idx ? { ...it, descripcion: upper } : it))
+      prev.map((it, i) => (i === idx ? { ...it, descripcion: valor } : it))
     );
   };
 
@@ -178,12 +177,15 @@ export default function GestionarOpcionesRespuestaCDU024({
 
   const confirmarSubflujo = async (e: React.FormEvent) => {
     e.preventDefault();
-    const nombre = formNombre.trim().toUpperCase();
-    const descripcion = formDescripcion.trim().toUpperCase();
+    const nombre =
+      subflujo === "CU030"
+        ? opcionSeleccionada?.nombre ?? formNombre
+        : formNombre.trim();
+    const descripcion = formDescripcion.trim();
     const itemsLimpios = formItems.map((it) => ({
       fila: it.fila ?? it.orden,
       orden: it.orden,
-      descripcion: it.descripcion.trim().toUpperCase(),
+      descripcion: it.descripcion.trim(),
     }));
 
     // 2.A: detallar TODAS las omisiones juntas
@@ -207,7 +209,7 @@ export default function GestionarOpcionesRespuestaCDU024({
       (op) =>
         op.estado === "Activa" &&
         op.id !== excluirId &&
-        op.nombre.trim().toUpperCase() === nombre
+        op.nombre.trim().toUpperCase() === nombre.trim().toUpperCase()
     );
     if (duplicada) {
       setErroresSubflujo([`El nombre "${nombre}" ya existe.`]);
@@ -227,7 +229,11 @@ export default function GestionarOpcionesRespuestaCDU024({
     // 2.D: La descripción de opción está más de una vez
     const conteoDesc = new Map<string, number>();
     for (const it of itemsLimpios) {
-      conteoDesc.set(it.descripcion, (conteoDesc.get(it.descripcion) ?? 0) + 1);
+      const descripcionNormalizada = it.descripcion.toUpperCase();
+      conteoDesc.set(
+        descripcionNormalizada,
+        (conteoDesc.get(descripcionNormalizada) ?? 0) + 1
+      );
     }
     const repetidas = Array.from(conteoDesc.entries())
       .filter(([, cant]) => cant > 1)
@@ -304,13 +310,23 @@ export default function GestionarOpcionesRespuestaCDU024({
   // 5.B: Eliminar -> CU031 - Dar de baja Opción de Respuesta
   const eliminarSeleccionada = async () => {
     if (!opcionSeleccionada) return;
+    if (
+      !window.confirm(
+        `¿Estás seguro de que querés eliminar la opción de respuesta "${opcionSeleccionada.nombre}"?`
+      )
+    ) {
+      return;
+    }
+
+    setError(null);
     const actualizada = opcionesRespuesta.map((op) =>
       op.id === opcionSeleccionada.id
         ? { ...op, estado: "Dada de baja" as const }
         : op
     );
+    let mensajeBackend: string | undefined;
     try {
-      await onActualizarOpcionesRespuesta(actualizada);
+      mensajeBackend = await onActualizarOpcionesRespuesta(actualizada);
     } catch (error) {
       setError(
         error instanceof Error
@@ -319,11 +335,13 @@ export default function GestionarOpcionesRespuestaCDU024({
       );
       return;
     }
+    if (!mensajeBackend?.trim()) {
+      setError("El backend no devolvió un mensaje de eliminación.");
+      return;
+    }
     setSeleccionadaId(null);
     limpiarSubflujo();
-    setAviso(
-      `CU031 finalizado: "${opcionSeleccionada.nombre}" pasó a estado "Dada de baja".`
-    );
+    setAviso(mensajeBackend);
   };
 
   // Observación: Salir sin guardar en cualquier flujo
@@ -460,11 +478,10 @@ export default function GestionarOpcionesRespuestaCDU024({
                   <input
                     type="text"
                     value={formNombre}
-                    onChange={(e) =>
-                      setFormNombre(e.target.value.toUpperCase())
-                    }
+                    onChange={(e) => setFormNombre(e.target.value)}
+                    disabled={subflujo === "CU030"}
                     placeholder="EJ: ESCALA DE FRECUENCIA"
-                    className="w-full border p-2 rounded text-black bg-white uppercase"
+                    className="w-full border p-2 rounded text-black bg-white disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed disabled:select-none"
                   />
                   <FieldError messages={erroresCampo.nombre} />
                 </div>
@@ -477,10 +494,14 @@ export default function GestionarOpcionesRespuestaCDU024({
                     type="text"
                     value={formDescripcion}
                     onChange={(e) =>
-                      setFormDescripcion(e.target.value.toUpperCase())
+                      setFormDescripcion(
+                        subflujo === "CU030"
+                          ? e.target.value.toUpperCase()
+                          : e.target.value
+                      )
                     }
                     placeholder="EJ: MIDE FRECUENCIA DE CONDUCTAS"
-                    className="w-full border p-2 rounded text-black bg-white uppercase"
+                    className="w-full border p-2 rounded text-black bg-white"
                   />
                   <FieldError messages={erroresCampo.descripcion} />
                 </div>
@@ -491,35 +512,39 @@ export default function GestionarOpcionesRespuestaCDU024({
                   Lista de Opciones (orden de visualización y descripción)
                 </p>
 
-                <div className="grid sm:grid-cols-[110px_1fr_auto] gap-2">
-                  <div>
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={nuevoItemOrden}
-                      onChange={(e) => setNuevoItemOrden(e.target.value)}
-                      placeholder="Orden"
-                      className="w-full border p-2 rounded text-black bg-white"
-                    />
-                    <FieldError messages={erroresCampo.orden} />
-                  </div>
-                  <input
-                    type="text"
-                    value={nuevoItemTexto}
-                    onChange={(e) =>
-                      setNuevoItemTexto(e.target.value.toUpperCase())
-                    }
-                    placeholder="EJ: SIEMPRE"
-                    className="w-full border p-2 rounded text-black bg-white uppercase"
-                  />
-                  <button
-                    type="button"
-                    onClick={agregarItem}
-                    className="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-900 transition"
-                  >
-                    Agregar
-                  </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {subflujo === "CU029" && (
+                    <>
+                      <div className="w-full sm:w-28">
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={nuevoItemOrden}
+                          onChange={(e) => setNuevoItemOrden(e.target.value)}
+                          placeholder="Orden"
+                          className="w-full border p-2 rounded text-black bg-white"
+                        />
+                        <FieldError messages={erroresCampo.orden} />
+                      </div>
+                      <input
+                        type="text"
+                        value={nuevoItemTexto}
+                        onChange={(e) => setNuevoItemTexto(e.target.value)}
+                        placeholder="EJ: SIEMPRE"
+                        className="w-full sm:flex-1 border p-2 rounded text-black bg-white"
+                      />
+                    </>
+                  )}
+                  {subflujo === "CU029" && (
+                    <button
+                      type="button"
+                      onClick={agregarItem}
+                      className="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-900 transition"
+                    >
+                      Agregar
+                    </button>
+                  )}
                 </div>
 
                 {formItems.length > 0 && (
@@ -543,17 +568,24 @@ export default function GestionarOpcionesRespuestaCDU024({
                           type="text"
                           value={it.descripcion}
                           onChange={(e) =>
-                            cambiarDescripcionItem(idx, e.target.value)
+                            cambiarDescripcionItem(
+                              idx,
+                              subflujo === "CU030"
+                                ? e.target.value.toUpperCase()
+                                : e.target.value
+                            )
                           }
-                          className="w-full border p-1.5 rounded text-black bg-white uppercase"
+                          className="w-full border p-1.5 rounded text-black bg-white"
                         />
-                        <button
-                          type="button"
-                          onClick={() => quitarItem(idx)}
-                          className="text-xs font-semibold text-red-700 hover:underline"
-                        >
-                          Quitar
-                        </button>
+                        {subflujo === "CU029" && (
+                          <button
+                            type="button"
+                            onClick={() => quitarItem(idx)}
+                            className="text-xs font-semibold text-red-700 hover:underline"
+                          >
+                            Quitar
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
