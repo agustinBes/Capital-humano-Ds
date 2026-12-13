@@ -7,6 +7,8 @@ import {
   FieldError,
   mapErrorsToFields,
 } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 export interface Factor {
   id: number;
@@ -46,12 +48,13 @@ export default function DarDeAltaFactorCDU017({
   const [errores, setErrores] = useState<string[]>([]);
   const [creadoNombre, setCreadoNombre] = useState<string | null>(null);
   const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [filtroFactor, setFiltroFactor] = useState("");
   const [filtroCompetencia, setFiltroCompetencia] = useState("");
-  const [resultados, setResultados] = useState(factores);
+  const [resultados, setResultados] = useState<Factor[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [idBaja, setIdBaja] = useState<number | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useAutoDismissMessage();
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(errores, {
       codigo: ["codigo", "código"],
@@ -112,9 +115,17 @@ export default function DarDeAltaFactorCDU017({
   };
 
   const cargarResultados = async () => {
+    if (resultados === null) return;
+    const criterioFactor = filtroFactor.trim();
+    const criterioCompetencia = filtroCompetencia.trim();
+    if (!criterioFactor && !criterioCompetencia) {
+      setResultados(null);
+      return;
+    }
+
     try {
       setResultados(
-        await onBuscarFactores(filtroFactor.trim(), filtroCompetencia.trim())
+        await onBuscarFactores(criterioFactor, criterioCompetencia)
       );
     } catch (error) {
       setErrores([
@@ -127,11 +138,19 @@ export default function DarDeAltaFactorCDU017({
 
   const buscar = async (e: React.FormEvent) => {
     e.preventDefault();
+    const criterioFactor = filtroFactor.trim();
+    const criterioCompetencia = filtroCompetencia.trim();
+    if (!criterioFactor && !criterioCompetencia) {
+      setResultados(null);
+      setErrores(["Ingresá al menos un criterio de búsqueda."]);
+      return;
+    }
+
     setBuscando(true);
     setErrores([]);
     try {
       setResultados(
-        await onBuscarFactores(filtroFactor.trim(), filtroCompetencia.trim())
+        await onBuscarFactores(criterioFactor, criterioCompetencia)
       );
     } catch (error) {
       setErrores([
@@ -226,6 +245,7 @@ export default function DarDeAltaFactorCDU017({
       setAviso(`Se actualizaron los datos de "${nom}".`);
       setCreadoNombre(null);
       resetearCampos();
+      setFormularioAbierto(false);
       await cargarResultados();
       return;
     }
@@ -252,12 +272,13 @@ export default function DarDeAltaFactorCDU017({
     }
     setErrores([]);
     setCreadoNombre(nom);
-    setAviso(null);
+    setAviso(`Se creó el factor "${nom}".`);
     await cargarResultados();
   };
 
   const iniciarEdicion = (factor: Factor) => {
     setEditandoId(factor.id);
+    setFormularioAbierto(true);
     setCodigo(factor.codigo);
     setNombre(factor.nombre);
     setDescripcion(factor.descripcion);
@@ -322,6 +343,13 @@ export default function DarDeAltaFactorCDU017({
   const cancelarEdicion = () => {
     resetearCampos();
     setAviso(null);
+    setFormularioAbierto(false);
+  };
+  const iniciarAlta = () => {
+    resetearCampos();
+    setCreadoNombre(null);
+    setAviso(null);
+    setFormularioAbierto(true);
   };
   const opcionesOrden = Array.from(
     { length: Math.max(10, siguienteOrdenLibre + 2) },
@@ -343,6 +371,42 @@ export default function DarDeAltaFactorCDU017({
         <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">
           «extend» CDU017
         </span>
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={buscar} className="grid flex-1 gap-2 sm:grid-cols-3">
+          <input
+            type="search"
+            value={filtroFactor}
+            onChange={(e) => setFiltroFactor(e.target.value)}
+            placeholder="Nombre del factor"
+            aria-label="Buscar por nombre de factor"
+            className="min-w-0 rounded border p-2 text-black"
+          />
+          <input
+            type="search"
+            value={filtroCompetencia}
+            onChange={(e) => setFiltroCompetencia(e.target.value)}
+            placeholder="Competencia"
+            aria-label="Filtrar por nombre de competencia"
+            className="min-w-0 rounded border p-2 text-black"
+          />
+          <button
+            type="submit"
+            disabled={buscando}
+            className="rounded bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {buscando ? "Buscando..." : "Buscar"}
+          </button>
+        </form>
+        <button
+          type="button"
+          disabled={buscando}
+          onClick={iniciarAlta}
+          className="rounded border px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50"
+        >
+          Nuevo
+        </button>
       </div>
 
       {aviso && (
@@ -367,7 +431,8 @@ export default function DarDeAltaFactorCDU017({
         </div>
       )}
 
-      {competenciasActivas.length === 0 ? (
+      {formularioAbierto &&
+        (competenciasActivas.length === 0 ? (
         <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 space-y-3">
           <p className="text-sm text-amber-950">
             Precondición no cumplida: debe existir al menos una competencia
@@ -384,8 +449,7 @@ export default function DarDeAltaFactorCDU017({
       ) : creadoNombre !== null ? (
         <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
           <p className="text-sm font-medium text-emerald-950">
-            El factor {creadoNombre} se ha creado correctamente ¿Desea cargar
-            otro?
+            ¿Desea cargar otro factor?
           </p>
           <div className="flex gap-3">
             <button
@@ -419,51 +483,6 @@ export default function DarDeAltaFactorCDU017({
               el número de orden. El código permanece sin cambios.
             </p>
           )}
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1 text-gray-800">
-                Código
-              </label>
-              <input
-                type="text"
-                value={codigo}
-                disabled={editandoId !== null}
-                onChange={(e) => setCodigo(e.target.value.toUpperCase())}
-                placeholder="EJ: FAC-01"
-                className="w-full border p-2 rounded text-black bg-white uppercase"
-              />
-              <FieldError messages={erroresCampo.codigo} />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-1 text-gray-800">
-                Nombre
-              </label>
-              <input
-                type="text"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value.toUpperCase())}
-                placeholder="EJ: ESCUCHA ACTIVA"
-                className="w-full border p-2 rounded text-black bg-white uppercase"
-              />
-              <FieldError messages={erroresCampo.nombre} />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-gray-800">
-              Descripción
-            </label>
-            <textarea
-              rows={3}
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
-              placeholder="EJ: PRESTA ATENCIÓN Y CONFIRMA LO COMPRENDIDO..."
-              className="w-full border p-2 rounded text-black bg-white uppercase"
-            />
-            <FieldError messages={erroresCampo.descripcion} />
-          </div>
-
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-800">
@@ -515,6 +534,51 @@ export default function DarDeAltaFactorCDU017({
             </div>
           </div>
 
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1 text-gray-800">
+                Código
+              </label>
+              <input
+                type="text"
+                value={codigo}
+                disabled={editandoId !== null}
+                onChange={(e) => setCodigo(e.target.value.toUpperCase())}
+                placeholder="EJ: FAC-01"
+                className="w-full border p-2 rounded text-black bg-white uppercase"
+              />
+              <FieldError messages={erroresCampo.codigo} />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1 text-gray-800">
+                Nombre
+              </label>
+              <input
+                type="text"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value.toUpperCase())}
+                placeholder="EJ: ESCUCHA ACTIVA"
+                className="w-full border p-2 rounded text-black bg-white uppercase"
+              />
+              <FieldError messages={erroresCampo.nombre} />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1 text-gray-800">
+              Descripción
+            </label>
+            <textarea
+              rows={3}
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
+              placeholder="EJ: PRESTA ATENCIÓN Y CONFIRMA LO COMPRENDIDO..."
+              className="w-full border p-2 rounded text-black bg-white uppercase"
+            />
+            <FieldError messages={erroresCampo.descripcion} />
+          </div>
+
           <ErrorFeedback errors={errores} />
 
           <div className="flex gap-3">
@@ -544,9 +608,10 @@ export default function DarDeAltaFactorCDU017({
             </button>
           </div>
         </form>
-      )}
+      ))}
 
-      <div className="space-y-4 border-t pt-5">
+      {resultados !== null && (
+        <div className="space-y-4 border-t pt-5">
         <div>
           <h3 className="text-lg font-semibold text-gray-900">
             Factores registrados
@@ -557,61 +622,10 @@ export default function DarDeAltaFactorCDU017({
           </p>
         </div>
 
-        <form onSubmit={buscar} className="grid gap-2 sm:grid-cols-3">
-          <input
-            type="search"
-            value={filtroFactor}
-            onChange={(e) => setFiltroFactor(e.target.value)}
-            placeholder="Nombre del factor"
-            aria-label="Buscar por nombre de factor"
-            className="min-w-0 rounded border p-2 text-black"
-          />
-          <input
-            type="search"
-            value={filtroCompetencia}
-            onChange={(e) => setFiltroCompetencia(e.target.value)}
-            placeholder="Competencia"
-            aria-label="Filtrar por nombre de competencia"
-            className="min-w-0 rounded border p-2 text-black"
-          />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={buscando}
-              className="rounded bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            >
-              {buscando ? "Buscando..." : "Buscar"}
-            </button>
-            <button
-              type="button"
-              disabled={buscando}
-              onClick={() => {
-                setFiltroFactor("");
-                setFiltroCompetencia("");
-                setBuscando(true);
-                setErrores([]);
-                onBuscarFactores("", "")
-                  .then(setResultados)
-                  .catch((error: unknown) =>
-                    setErrores([
-                      error instanceof Error
-                        ? error.message
-                        : "No se pudieron cargar los factores.",
-                    ])
-                  )
-                  .finally(() => setBuscando(false));
-              }}
-              className="rounded border px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50"
-            >
-              Listar todos
-            </button>
-          </div>
-        </form>
-
         {resultados.length === 0 ? (
-          <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
+          <MensajeInformativo>
             No se encontraron factores.
-          </p>
+          </MensajeInformativo>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
@@ -689,7 +703,8 @@ export default function DarDeAltaFactorCDU017({
             </table>
           </div>
         )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

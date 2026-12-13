@@ -6,10 +6,12 @@ import {
   FieldError,
   mapErrorsToFields,
 } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
 import type {
   EvaluacionOrdenMeritoDto,
   PuestoOrdenMeritoDto,
 } from "../../modelos/backend-api";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 interface EmitirOrdenMeritoProps {
   onBuscarPuestos: (filtros: {
@@ -72,7 +74,7 @@ export default function EmitirOrdenMeritoCDU028({
   const [cargandoEvaluaciones, setCargandoEvaluaciones] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useAutoDismissMessage();
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(error ? [error] : [], {
       codigo: ["codigo", "código", "criterio de búsqueda"],
@@ -137,9 +139,6 @@ export default function EmitirOrdenMeritoCDU028({
     try {
       const resultados = await onObtenerEvaluaciones(puesto.id);
       setEvaluaciones(resultados);
-      if (resultados.length === 0) {
-        setAviso(`El puesto ${puesto.nombre} no posee evaluaciones.`);
-      }
     } catch (error) {
       setPuestoElegido(null);
       setError(
@@ -301,9 +300,9 @@ export default function EmitirOrdenMeritoCDU028({
         <section className="bg-gray-100 p-5 rounded-xl space-y-4 shadow-sm">
           <h3 className="font-bold text-lg text-gray-800">Puestos encontrados</h3>
           {puestosEncontrados.length === 0 ? (
-            <p className="text-sm text-gray-500">
+            <MensajeInformativo>
               No se encontraron puestos con esos criterios.
-            </p>
+            </MensajeInformativo>
           ) : (
             <div className="overflow-x-auto bg-white rounded-lg border">
               <table className="w-full text-left text-sm">
@@ -365,9 +364,9 @@ export default function EmitirOrdenMeritoCDU028({
           {cargandoEvaluaciones ? (
             <p className="text-sm text-gray-600">Cargando evaluaciones...</p>
           ) : evaluaciones.length === 0 ? (
-            <p className="text-sm text-gray-600">
+            <MensajeInformativo>
               El backend no devolvió evaluaciones para este puesto.
-            </p>
+            </MensajeInformativo>
           ) : (
             <>
               <button

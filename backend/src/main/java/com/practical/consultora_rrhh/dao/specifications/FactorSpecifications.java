@@ -29,8 +29,8 @@ public class FactorSpecifications {
 //---------------------------------COMPETENCIA-----------------------------------------
 
             if (TextoUtils.tieneContenido(competencia)) {
-                Predicate nombre=TextoSpecifications.buscarTexto(cb, root.get("nombre"), competencia, true);
-                Predicate codigo=TextoSpecifications.buscarTexto(cb, root.get("codigo"), competencia, false);
+                Predicate nombre=TextoSpecifications.buscarTexto(cb, root.get("competencia").get("nombre"), competencia, true);
+                Predicate codigo=TextoSpecifications.buscarTexto(cb, root.get("competencia").get("codigo"), competencia, false);
 
                 predicados.add(cb.or(nombre, codigo));}
             return cb.and(predicados.toArray(new Predicate[0]));};}

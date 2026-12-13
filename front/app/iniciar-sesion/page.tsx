@@ -739,10 +739,15 @@ export default function HomePage() {
     if (filtros.codigo) query.set("codigo", filtros.codigo);
     if (filtros.puesto) query.set("puesto", filtros.puesto);
     if (filtros.empresa) query.set("empresa", filtros.empresa);
-    return backendJson<PuestoOrdenMeritoDto[]>(
-      `/emitir-orden-merito/buscar?${query.toString()}`,
-      exigirToken()
-    );
+    try {
+      return await backendJson<PuestoOrdenMeritoDto[]>(
+        `/emitir-orden-merito/buscar?${query.toString()}`,
+        exigirToken()
+      );
+    } catch (error) {
+      if (error instanceof BackendApiError && error.status === 404) return [];
+      throw error;
+    }
   };
 
   const obtenerEvaluacionesMerito = async (

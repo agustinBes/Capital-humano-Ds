@@ -7,6 +7,8 @@ import {
   FieldError,
   mapErrorsToFields,
 } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 
 
@@ -91,7 +93,7 @@ export default function GestionarPuestosCDU008({
     null
   );
 
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useAutoDismissMessage();
   const [error, setError] = useState<string | null>(null);
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(erroresAlta, {
@@ -288,6 +290,7 @@ export default function GestionarPuestosCDU008({
         }
         setErroresAlta([]);
         setPuestoCreadoNombre(nombre); // Pasos 3 y 4: pregunta SI / NO
+        setAviso(`Se creó el puesto "${nombre}".`);
         return;
       }
   
@@ -341,6 +344,7 @@ export default function GestionarPuestosCDU008({
     const cargarOtroPuesto = () => {
       resetearCamposAlta();
       setPuestoCreadoNombre(null);
+      setAviso(null);
     };
   
     // 5: eligió "NO" -> termina CU009
@@ -511,8 +515,7 @@ export default function GestionarPuestosCDU008({
           {subflujo === "CU009" && puestoCreadoNombre !== null ? (
             <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
               <p className="text-sm font-medium text-emerald-950">
-                El puesto {puestoCreadoNombre} se ha creado correctamente ¿Desea
-                cargar otro?
+                ¿Desea cargar otro puesto?
               </p>
               <div className="flex gap-3">
                 <button
@@ -744,9 +747,9 @@ export default function GestionarPuestosCDU008({
             Ingresá al menos un criterio y presioná Buscar, o presioná Nuevo.
           </p>
         ) : resultados.length === 0 ? (
-          <p className="text-sm text-gray-500 italic">
+          <MensajeInformativo>
             No se encontraron puestos que coincidan con los criterios ingresados.
-          </p>
+          </MensajeInformativo>
         ) : (
           <div className="overflow-x-auto bg-white rounded-lg border">
             <table className="w-full text-left text-sm">

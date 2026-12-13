@@ -8,6 +8,8 @@ import {
   FieldError,
   mapErrorsToFields,
 } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 export interface OpcionPonderada {
     orden: number;
@@ -112,11 +114,11 @@ export default function GestionarPreguntasCDU020({
   
     const [erroresSubflujo, setErroresSubflujo] = useState<string[]>([]);
     const [creadaNombre, setCreadaNombre] = useState<string | null>(null);
-    const [aviso, setAviso] = useState<string | null>(null);
+    const [aviso, setAviso] = useAutoDismissMessage();
     const [error, setError] = useState<string | null>(null);
     const nombreInputRef = useRef<HTMLInputElement>(null);
   const [preguntaAEliminar, setPreguntaAEliminar] = useState<Pregunta | null>( null);
-  const [cartelEliminada, setCartelEliminada] = useState<string | null>(null);
+  const [cartelEliminada, setCartelEliminada] = useAutoDismissMessage();
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(erroresSubflujo, {
       competencia: ["competencia"],
@@ -418,6 +420,7 @@ export default function GestionarPreguntasCDU020({
         }
         setErroresSubflujo([]);
         setCreadaNombre(nombre);
+        setAviso(`Se creó la pregunta "${nombre}".`);
         await refrescarResultados();
         return;
       }
@@ -456,6 +459,7 @@ export default function GestionarPreguntasCDU020({
           const cargarOtraPregunta = () => {
             resetearCamposSubflujo();
             setCreadaNombre(null);
+            setAviso(null);
           };
         
           const finalizarAltaPregunta = () => {
@@ -528,7 +532,7 @@ export default function GestionarPreguntasCDU020({
             };
             window.addEventListener("keydown", cerrarConTecla);
             return () => window.removeEventListener("keydown", cerrarConTecla);
-          }, [cartelEliminada])
+          }, [cartelEliminada, setCartelEliminada])
 
   const salirSinGuardar = () => {
     setCriterios(CRITERIOS_VACIOS);
@@ -692,8 +696,7 @@ export default function GestionarPreguntasCDU020({
               {subflujo === "CU021" && creadaNombre !== null ? (
                 <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
                   <p className="text-sm font-medium text-emerald-950">
-                    La Pregunta {creadaNombre} se ha creado correctamente ¿Desea
-                    cargar otra?
+                    ¿Desea cargar otra pregunta?
                   </p>
                   <div className="flex gap-3">
                     <button
@@ -1017,10 +1020,10 @@ export default function GestionarPreguntasCDU020({
                   : "Ingresá al menos un criterio y presioná Buscar, o presioná Nuevo."}
               </p>
             ) : resultados.length === 0 ? (
-              <p className="text-sm text-gray-500 italic">
+              <MensajeInformativo>
                 No se encontraron preguntas que coincidan con los criterios
                 ingresados.
-              </p>
+              </MensajeInformativo>
             ) : (
               <div className="overflow-x-auto bg-white rounded-lg border">
                 <table className="w-full text-left text-sm">

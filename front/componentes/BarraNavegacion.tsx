@@ -22,7 +22,16 @@ export default function BarraNavegacion({
   return (
     <Navbar bg="dark" variant="dark" expand="md">
       <Container>
-        <Navbar.Brand as={Link} href="/">
+        <Navbar.Brand
+          href="/"
+          onClick={(event) => {
+            if (!usuarioLogueado) return;
+            event.preventDefault();
+            onCambiarSeccion(
+              rolUsuario === "candidato" ? "cuestionario" : "inicio"
+            );
+          }}
+        >
           C@pital-Humano
         </Navbar.Brand>
         <Navbar.Toggle aria-controls="navbar-principal" />

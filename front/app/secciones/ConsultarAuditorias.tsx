@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { backendJson, type AuditoriaDto } from "../../modelos/backend-api";
+import MensajeInformativo from "./MensajeInformativo";
 
 interface ConsultarAuditoriasProps {
   token: string;
@@ -55,9 +56,9 @@ export default function ConsultarAuditorias({
           {error}
         </p>
       ) : auditorias.length === 0 ? (
-        <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
+        <MensajeInformativo>
           Todavía no hay auditorías registradas.
-        </p>
+        </MensajeInformativo>
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-left text-sm">

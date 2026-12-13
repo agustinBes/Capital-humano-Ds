@@ -12,6 +12,8 @@ import {
   FieldError,
   mapErrorsToFields,
 } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 export interface CuestionarioGeneradoCDU025 {
   candidatoId: number;
@@ -97,7 +99,7 @@ export default function EvaluarCandidatosCDU025({
   const [exportando, setExportando] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useAutoDismissMessage();
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(error ? [error] : [], {
       candidatos: ["candidato"],
@@ -333,6 +335,7 @@ export default function EvaluarCandidatosCDU025({
   // Los cuestionarios ya se guardaron en el backend al generarlos.
   const finalizarGeneracion = () => {
     setError(null);
+    setAviso("Los cuestionarios fueron guardados correctamente.");
     setPaso(4);
   };
 
@@ -468,9 +471,9 @@ export default function EvaluarCandidatosCDU025({
                 candidatos.
               </p>
             ) : candidatosEncontrados.length === 0 ? (
-              <p className="text-sm text-gray-500 italic">
+              <MensajeInformativo>
                 No se encontraron candidatos con esos filtros.
-              </p>
+              </MensajeInformativo>
             ) : (
               <div className="overflow-x-auto bg-white rounded-lg border">
                 <table className="w-full text-left text-sm">
@@ -794,8 +797,8 @@ export default function EvaluarCandidatosCDU025({
       {paso === 4 && puestoSeleccionado && (
         <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
           <p className="text-sm font-medium text-emerald-950">
-            Cuestionarios guardados en el sistema. ¿Deseás exportar la lista de
-            candidatos con sus claves en formato CSV?
+            ¿Deseás exportar la lista de candidatos con sus claves en formato
+            CSV?
           </p>
 
           <div className="flex gap-3">

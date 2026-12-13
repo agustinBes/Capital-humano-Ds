@@ -6,6 +6,8 @@ import {
   FieldError,
   mapErrorsToFields,
 } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 export interface Competencia {
   id: number;
@@ -36,11 +38,12 @@ export default function DarDeAltaCompetenciaCDU013({
   const [errores, setErrores] = useState<string[]>([]);
   const [creadaNombre, setCreadaNombre] = useState<string | null>(null);
   const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [filtro, setFiltro] = useState("");
-  const [resultados, setResultados] = useState(competencias);
+  const [resultados, setResultados] = useState<Competencia[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [idBaja, setIdBaja] = useState<number | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useAutoDismissMessage();
   const { fields: erroresCampo, general: erroresGenerales } =
     mapErrorsToFields(errores, {
       codigo: ["codigo", "código"],
@@ -58,6 +61,8 @@ export default function DarDeAltaCompetenciaCDU013({
   };
 
   const cargarResultados = async () => {
+    if (resultados === null) return;
+
     try {
       setResultados(await onBuscarCompetencias(filtro.trim()));
     } catch (error) {
@@ -144,6 +149,7 @@ export default function DarDeAltaCompetenciaCDU013({
       setAviso(`Se actualizaron los datos de "${nom}".`);
       setCreadaNombre(null);
       resetearCampos();
+      setFormularioAbierto(false);
       await cargarResultados();
       return;
     }
@@ -169,12 +175,13 @@ export default function DarDeAltaCompetenciaCDU013({
     }
     setErrores([]);
     setCreadaNombre(nom);
-    setAviso(null);
+    setAviso(`Se creó la competencia "${nom}".`);
     await cargarResultados();
   };
 
   const iniciarEdicion = (competencia: Competencia) => {
     setEditandoId(competencia.id);
+    setFormularioAbierto(true);
     setCodigo(competencia.codigo);
     setNombre(competencia.nombre);
     setDescripcion(competencia.descripcion);
@@ -239,6 +246,13 @@ export default function DarDeAltaCompetenciaCDU013({
   const cancelarEdicion = () => {
     resetearCampos();
     setAviso(null);
+    setFormularioAbierto(false);
+  };
+  const iniciarAlta = () => {
+    resetearCampos();
+    setCreadaNombre(null);
+    setAviso(null);
+    setFormularioAbierto(true);
   };
   return (
     <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
@@ -255,6 +269,34 @@ export default function DarDeAltaCompetenciaCDU013({
         <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">
           «extend» CDU013
         </span>
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={buscar} className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
+          <input
+            type="search"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+            placeholder="Buscar por nombre"
+            aria-label="Buscar competencias por nombre"
+            className="min-w-0 flex-1 rounded border p-2 text-black"
+          />
+          <button
+            type="submit"
+            disabled={buscando}
+            className="rounded bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {buscando ? "Buscando..." : "Buscar"}
+          </button>
+        </form>
+        <button
+          type="button"
+          disabled={buscando}
+          onClick={iniciarAlta}
+          className="rounded border px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50"
+        >
+          Nuevo
+        </button>
       </div>
 
       {aviso && (
@@ -279,11 +321,11 @@ export default function DarDeAltaCompetenciaCDU013({
         </div>
       )}
 
-      {creadaNombre !== null ? (
+      {formularioAbierto &&
+        (creadaNombre !== null ? (
         <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
           <p className="text-sm font-medium text-emerald-950">
-            La competencia {creadaNombre} se ha creado correctamente ¿Desea
-            cargar otra?
+            ¿Desea cargar otra competencia?
           </p>
           <div className="flex gap-3">
             <button
@@ -317,6 +359,26 @@ export default function DarDeAltaCompetenciaCDU013({
               tipo permanecen sin cambios.
             </p>
           )}
+          <div>
+            <label className="block text-sm font-medium mb-1 text-gray-800">
+              Tipo
+            </label>
+            <select
+              value={tipo}
+              disabled={editandoId !== null}
+              onChange={(e) =>
+                setTipo(e.target.value as Competencia["tipo"] | "")
+              }
+              className="w-full border p-2 rounded text-black bg-white"
+            >
+              <option value="">Seleccionar tipo...</option>
+              <option value="TECNICA">Técnica</option>
+              <option value="ACTITUDINAL">Actitudinal</option>
+              <option value="GENERICA">Genérica</option>
+            </select>
+            <FieldError messages={erroresCampo.tipo} />
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-800">
@@ -362,26 +424,6 @@ export default function DarDeAltaCompetenciaCDU013({
             <FieldError messages={erroresCampo.descripcion} />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1 text-gray-800">
-              Tipo
-            </label>
-            <select
-              value={tipo}
-              disabled={editandoId !== null}
-              onChange={(e) =>
-                setTipo(e.target.value as Competencia["tipo"] | "")
-              }
-              className="w-full border p-2 rounded text-black bg-white"
-            >
-              <option value="">Seleccionar tipo...</option>
-              <option value="TECNICA">Técnica</option>
-              <option value="ACTITUDINAL">Actitudinal</option>
-              <option value="GENERICA">Genérica</option>
-            </select>
-            <FieldError messages={erroresCampo.tipo} />
-          </div>
-
           <ErrorFeedback errors={errores} />
 
           <div className="flex gap-3">
@@ -411,9 +453,10 @@ export default function DarDeAltaCompetenciaCDU013({
             </button>
           </div>
         </form>
-      )}
+      ))}
 
-      <div className="space-y-4 border-t pt-5">
+      {resultados !== null && (
+        <div className="space-y-4 border-t pt-5">
         <div>
           <h3 className="text-lg font-semibold text-gray-900">
             Competencias registradas
@@ -423,50 +466,10 @@ export default function DarDeAltaCompetenciaCDU013({
           </p>
         </div>
 
-        <form onSubmit={buscar} className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="search"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value)}
-            placeholder="Buscar por nombre"
-            aria-label="Buscar competencias por nombre"
-            className="min-w-0 flex-1 rounded border p-2 text-black"
-          />
-          <button
-            type="submit"
-            disabled={buscando}
-            className="rounded bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {buscando ? "Buscando..." : "Buscar"}
-          </button>
-          <button
-            type="button"
-            disabled={buscando}
-            onClick={() => {
-              setFiltro("");
-              setBuscando(true);
-              setErrores([]);
-              onBuscarCompetencias("")
-                .then(setResultados)
-                .catch((error: unknown) =>
-                  setErrores([
-                    error instanceof Error
-                      ? error.message
-                      : "No se pudieron cargar las competencias.",
-                  ])
-                )
-                .finally(() => setBuscando(false));
-            }}
-            className="rounded border px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50"
-          >
-            Listar todas
-          </button>
-        </form>
-
         {resultados.length === 0 ? (
-          <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
+          <MensajeInformativo>
             No se encontraron competencias.
-          </p>
+          </MensajeInformativo>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
@@ -539,7 +542,8 @@ export default function DarDeAltaCompetenciaCDU013({
             </table>
           </div>
         )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

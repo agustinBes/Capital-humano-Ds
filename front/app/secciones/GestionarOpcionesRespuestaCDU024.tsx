@@ -7,6 +7,8 @@ import {
   FieldError,
   mapErrorsToFields,
 } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 export interface OpcionRespuestaGestion extends GrupoOpcionesRespuesta {
   descripcion: string;
@@ -72,7 +74,7 @@ export default function GestionarOpcionesRespuestaCDU024({
       orden: ["orden de visualizacion", "orden de visualización"],
     });
 
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useAutoDismissMessage();
 
   const resultados =
     criterioAplicado === null
@@ -259,6 +261,7 @@ export default function GestionarOpcionesRespuestaCDU024({
       }
       setErroresSubflujo([]);
       setCreadaNombre(nombre); // Pasos 3 y 4: SI / NO
+      setAviso(`Se creó la opción de respuesta "${nombre}".`);
       return;
     }
 
@@ -286,6 +289,7 @@ export default function GestionarOpcionesRespuestaCDU024({
   // 5.A: eligió "SI" -> vuelve al punto 1 de CU029
   const cargarOtraOpcion = () => {
     resetearSubflujo();
+    setAviso(null);
   };
 
   // 5: eligió "NO" -> termina CU029
@@ -420,8 +424,7 @@ export default function GestionarOpcionesRespuestaCDU024({
           {subflujo === "CU029" && creadaNombre !== null ? (
             <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
               <p className="text-sm font-medium text-emerald-950">
-                La opción {creadaNombre} se ha creado correctamente ¿Desea
-                cargar otra?
+                ¿Desea cargar otra opción de respuesta?
               </p>
               <div className="flex gap-3">
                 <button
@@ -622,9 +625,9 @@ export default function GestionarOpcionesRespuestaCDU024({
             Nuevo.
           </p>
         ) : resultados.length === 0 ? (
-          <p className="text-sm text-gray-500 italic">
+          <MensajeInformativo>
             No se encontraron opciones de respuesta que coincidan.
-          </p>
+          </MensajeInformativo>
         ) : (
           <div className="overflow-x-auto bg-white rounded-lg border">
             <table className="w-full text-left text-sm">

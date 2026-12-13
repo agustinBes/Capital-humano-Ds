@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ErrorFeedback, FieldError } from "./form-errors";
+import MensajeInformativo from "./MensajeInformativo";
 
 export interface Candidato {
   id: number;
@@ -30,14 +31,17 @@ export default function GestionarCandidatosCDU002({
 }: GestionarCandidatosProps) {
   const [busqueda, setBusqueda] = useState("");
   const [buscando, setBuscando] = useState(false);
+  const [busquedaRealizada, setBusquedaRealizada] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const buscar = async (e: React.FormEvent) => {
     e.preventDefault();
     setBuscando(true);
+    setBusquedaRealizada(false);
     setError(null);
     try {
       await onBuscar(busqueda.trim());
+      setBusquedaRealizada(true);
     } catch (error) {
       setError(
         error instanceof Error
@@ -93,40 +97,40 @@ export default function GestionarCandidatosCDU002({
         <ErrorFeedback errors={error ? [error] : []} />
       </div>
 
-      <div className="overflow-x-auto bg-white rounded-xl border shadow-sm">
-        {candidatos.length === 0 ? (
-          <p className="p-5 text-sm text-gray-500">
-            No se encontraron candidatos.
-          </p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 border-b text-gray-700">
-              <tr>
-                <th className="p-3 font-semibold">N.º</th>
-                <th className="p-3 font-semibold">Nombre</th>
-                <th className="p-3 font-semibold">Documento</th>
-                <th className="p-3 font-semibold">Correo</th>
-                <th className="p-3 font-semibold">Fecha de nacimiento</th>
-              </tr>
-            </thead>
-            <tbody>
-              {candidatos.map((candidato) => (
-                <tr key={candidato.id} className="border-b last:border-b-0">
-                  <td className="p-3">{candidato.id}</td>
-                  <td className="p-3">
-                    {candidato.nombre} {candidato.apellido}
-                  </td>
-                  <td className="p-3">
-                    {candidato.tipoDocumento} {candidato.dni}
-                  </td>
-                  <td className="p-3">{candidato.email}</td>
-                  <td className="p-3">{candidato.fecha}</td>
+      {busquedaRealizada && (
+        <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+          {candidatos.length === 0 ? (
+            <MensajeInformativo>No se encontraron candidatos.</MensajeInformativo>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b bg-gray-50 text-gray-700">
+                <tr>
+                  <th className="p-3 font-semibold">N.º</th>
+                  <th className="p-3 font-semibold">Nombre</th>
+                  <th className="p-3 font-semibold">Documento</th>
+                  <th className="p-3 font-semibold">Correo</th>
+                  <th className="p-3 font-semibold">Fecha de nacimiento</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+              </thead>
+              <tbody>
+                {candidatos.map((candidato) => (
+                  <tr key={candidato.id} className="border-b last:border-b-0">
+                    <td className="p-3">{candidato.id}</td>
+                    <td className="p-3">
+                      {candidato.nombre} {candidato.apellido}
+                    </td>
+                    <td className="p-3">
+                      {candidato.tipoDocumento} {candidato.dni}
+                    </td>
+                    <td className="p-3">{candidato.email}</td>
+                    <td className="p-3">{candidato.fecha}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </section>
   );
 }

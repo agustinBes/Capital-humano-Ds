@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ErrorFeedback, FieldError } from "./form-errors";
+import { useAutoDismissMessage } from "./useAutoDismissMessage";
 
 interface ImportarCandidatosProps {
   onImportar: (archivo: File | null) => Promise<string>;
@@ -14,7 +15,7 @@ export default function ImportarCandidatosCDU006({
 }: ImportarCandidatosProps) {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [procesando, setProcesando] = useState(false);
-  const [resultado, setResultado] = useState<string | null>(null);
+  const [resultado, setResultado] = useAutoDismissMessage();
   const [error, setError] = useState<string | null>(null);
   const cancelar = () => {
     setArchivo(null);
