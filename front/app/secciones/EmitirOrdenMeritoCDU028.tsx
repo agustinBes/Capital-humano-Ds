@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ErrorFeedback,
   FieldError,
@@ -66,7 +66,8 @@ export default function EmitirOrdenMeritoCDU028({
     []
   );
   const [seleccionados, setSeleccionados] = useState<number[]>([]);
-  const [reporteEmitido, setReporteEmitido] = useState(false);
+  const [reportePdf, setReportePdf] = useState<Blob | null>(null);
+  const [urlReporte, setUrlReporte] = useState<string | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [cargandoEvaluaciones, setCargandoEvaluaciones] = useState(false);
   const [exportando, setExportando] = useState(false);
@@ -78,6 +79,17 @@ export default function EmitirOrdenMeritoCDU028({
       puesto: ["puesto", "funcion", "función"],
       empresa: ["empresa"],
     });
+
+  useEffect(() => {
+    if (!reportePdf) {
+      setUrlReporte(null);
+      return;
+    }
+
+    const url = URL.createObjectURL(reportePdf);
+    setUrlReporte(url);
+    return () => URL.revokeObjectURL(url);
+  }, [reportePdf]);
 
   const buscarPuestos = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,7 +111,7 @@ export default function EmitirOrdenMeritoCDU028({
     setPuestoElegido(null);
     setEvaluaciones([]);
     setSeleccionados([]);
-    setReporteEmitido(false);
+    setReportePdf(null);
     try {
       const resultados = await onBuscarPuestos(filtros);
       setPuestosEncontrados(resultados);
@@ -121,7 +133,7 @@ export default function EmitirOrdenMeritoCDU028({
     setPuestoElegido(puesto);
     setEvaluaciones([]);
     setSeleccionados([]);
-    setReporteEmitido(false);
+    setReportePdf(null);
     try {
       const resultados = await onObtenerEvaluaciones(puesto.id);
       setEvaluaciones(resultados);
@@ -146,25 +158,36 @@ export default function EmitirOrdenMeritoCDU028({
         ? actuales.filter((seleccionado) => seleccionado !== id)
         : [...actuales, id]
     );
-    setReporteEmitido(false);
+    setReportePdf(null);
+    setError(null);
+    setAviso(null);
+  };
+
+  const seleccionarTodas = () => {
+    const todasSeleccionadas =
+      evaluaciones.length > 0 &&
+      evaluaciones.every((evaluacion) =>
+        seleccionados.includes(evaluacion.idCuestionario)
+      );
+    setSeleccionados(
+      todasSeleccionadas
+        ? []
+        : evaluaciones.map((evaluacion) => evaluacion.idCuestionario)
+    );
+    setReportePdf(null);
+    setAviso(null);
   };
 
   const exportarReporte = async () => {
     if (!puestoElegido || seleccionados.length === 0) return;
     setExportando(true);
     setError(null);
+    setAviso(null);
+    setReportePdf(null);
     try {
       const blob = await onExportarReporte(puestoElegido.id, seleccionados);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = nombreArchivoReporte();
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      setReporteEmitido(true);
-      setAviso("El reporte PDF se generó correctamente.");
+      setReportePdf(blob);
+      setAviso("El reporte PDF está listo para previsualizar y descargar.");
     } catch (error) {
       setError(
         error instanceof Error
@@ -182,7 +205,7 @@ export default function EmitirOrdenMeritoCDU028({
     setPuestoElegido(null);
     setEvaluaciones([]);
     setSeleccionados([]);
-    setReporteEmitido(false);
+    setReportePdf(null);
     setError(null);
     setAviso(null);
     onSalir();
@@ -346,44 +369,72 @@ export default function EmitirOrdenMeritoCDU028({
               El backend no devolvió evaluaciones para este puesto.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-gray-50 border-b text-gray-700">
-                  <tr>
-                    <th className="p-3">Incluir</th>
-                    <th className="p-3">Candidato</th>
-                    <th className="p-3">Estado</th>
-                    <th className="p-3">Fecha</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {evaluaciones.map((evaluacion) => (
-                    <tr
-                      key={evaluacion.idCuestionario}
-                      className="border-b last:border-b-0"
-                    >
-                      <td className="p-3">
-                        <input
-                          type="checkbox"
-                          checked={seleccionados.includes(
-                            evaluacion.idCuestionario
-                          )}
-                          onChange={() =>
+            <>
+              <button
+                type="button"
+                onClick={seleccionarTodas}
+                className="bg-blue-100 text-blue-900 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-blue-200 transition"
+              >
+                {evaluaciones.every((evaluacion) =>
+                  seleccionados.includes(evaluacion.idCuestionario)
+                )
+                  ? "Deseleccionar todos"
+                  : "Seleccionar todos"}
+              </button>
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-gray-50 border-b text-gray-700">
+                    <tr>
+                      <th className="p-3">Candidato</th>
+                      <th className="p-3">Estado</th>
+                      <th className="p-3">Fecha</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {evaluaciones.map((evaluacion) => {
+                      const seleccionado = seleccionados.includes(
+                        evaluacion.idCuestionario
+                      );
+                      return (
+                        <tr
+                          key={evaluacion.idCuestionario}
+                          onClick={() =>
                             cambiarSeleccion(evaluacion.idCuestionario)
                           }
-                          aria-label={`Incluir evaluación de ${evaluacion.nombreCandidato}`}
-                        />
-                      </td>
-                      <td className="p-3 text-gray-900">
-                        {evaluacion.nombreCandidato}
-                      </td>
-                      <td className="p-3 text-gray-800">{evaluacion.estado}</td>
-                      <td className="p-3 text-gray-800">{evaluacion.fecha}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          onKeyDown={(event) => {
+                            if (
+                              event.key === "Enter" ||
+                              event.key === " "
+                            ) {
+                              event.preventDefault();
+                              cambiarSeleccion(evaluacion.idCuestionario);
+                            }
+                          }}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={seleccionado}
+                          className={`border-b last:border-b-0 cursor-pointer ${
+                            seleccionado
+                              ? "bg-blue-50"
+                              : "hover:bg-gray-50"
+                          }`}
+                        >
+                          <td className="p-3 text-gray-900">
+                            {evaluacion.nombreCandidato}
+                          </td>
+                          <td className="p-3 text-gray-800">
+                            {evaluacion.estado}
+                          </td>
+                          <td className="p-3 text-gray-800">
+                            {evaluacion.fecha}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           <div className="flex flex-wrap gap-3">
@@ -397,16 +448,27 @@ export default function EmitirOrdenMeritoCDU028({
             >
               {exportando ? "Generando reporte..." : "Generar reporte PDF"}
             </button>
-            {reporteEmitido && (
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
-              >
-                Imprimir
-              </button>
-            )}
           </div>
+
+          {reportePdf && urlReporte && (
+            <section className="space-y-3 rounded-lg border p-4">
+              <h4 className="font-semibold text-gray-900">
+                Vista previa del orden de mérito
+              </h4>
+              <iframe
+                src={urlReporte}
+                title="Vista previa del reporte PDF de orden de mérito"
+                className="h-[720px] w-full rounded border"
+              />
+              <a
+                href={urlReporte}
+                download={nombreArchivoReporte()}
+                className="inline-block bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+              >
+                Descargar PDF
+              </a>
+            </section>
+          )}
         </section>
       )}
     </div>
