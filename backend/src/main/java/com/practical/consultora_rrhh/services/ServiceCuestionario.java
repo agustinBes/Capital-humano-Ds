@@ -251,7 +251,7 @@ tipoEstado estado=c.getEstado();
          }
 
         case COMPLETADO -> throw new CuestionarioException(
-                "El cuestionario ya fue completado",
+                "No se encontraron cuestionarios activos",
                 HttpStatus.CONFLICT
         );
 
