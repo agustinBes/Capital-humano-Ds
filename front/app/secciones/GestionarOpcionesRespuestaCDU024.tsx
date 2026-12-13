@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import type { GrupoOpcionesRespuesta } from "./GestionarPreguntasCDU020";
+import {
+  ErrorFeedback,
+  FieldError,
+  mapErrorsToFields,
+} from "./form-errors";
 
 export interface OpcionRespuestaGestion extends GrupoOpcionesRespuesta {
   descripcion: string;
@@ -10,8 +15,10 @@ export interface OpcionRespuestaGestion extends GrupoOpcionesRespuesta {
 
 interface GestionarOpcionesRespuestaProps {
   opcionesRespuesta: OpcionRespuestaGestion[];
-  onActualizarOpcionesRespuesta: (lista: OpcionRespuestaGestion[]) => void;
-  onSalir?: () => void;
+  onActualizarOpcionesRespuesta: (
+    lista: OpcionRespuestaGestion[]
+  ) => Promise<void>;
+  onSalir: () => void;
 }
 
 type SubflujoOpcion = null | "CU029" | "CU030";
@@ -41,13 +48,29 @@ export default function GestionarOpcionesRespuestaCDU024({
   const [formNombre, setFormNombre] = useState("");
   const [formDescripcion, setFormDescripcion] = useState("");
   const [formItems, setFormItems] = useState<
-    { orden: number; descripcion: string }[]
+    { fila?: number; orden: number; descripcion: string }[]
   >([]);
   const [nuevoItemOrden, setNuevoItemOrden] = useState("1");
   const [nuevoItemTexto, setNuevoItemTexto] = useState("");
   const [erroresSubflujo, setErroresSubflujo] = useState<string[]>([]);
   const [creadaNombre, setCreadaNombre] = useState<string | null>(null);
-  
+  const [error, setError] = useState<string | null>(null);
+  const { fields: erroresCampo, general: erroresGenerales } =
+    mapErrorsToFields(erroresSubflujo, {
+      nombre: ["nombre", "longitud excedida"],
+      item: [
+        "descripcion de opcion",
+        "descripción de opción",
+        "descripcion en una o mas opciones",
+        "lista de opciones",
+        "opciones de respuesta",
+        "opciones[",
+        "fila",
+        "cantidad de opciones",
+      ],
+      descripcion: ["descripcion", "descripción", "longitud excedida"],
+      orden: ["orden de visualizacion", "orden de visualización"],
+    });
 
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -151,11 +174,12 @@ export default function GestionarOpcionesRespuestaCDU024({
     setFormItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const confirmarSubflujo = (e: React.FormEvent) => {
+  const confirmarSubflujo = async (e: React.FormEvent) => {
     e.preventDefault();
     const nombre = formNombre.trim().toUpperCase();
     const descripcion = formDescripcion.trim().toUpperCase();
     const itemsLimpios = formItems.map((it) => ({
+      fila: it.fila ?? it.orden,
       orden: it.orden,
       descripcion: it.descripcion.trim().toUpperCase(),
     }));
@@ -217,13 +241,22 @@ export default function GestionarOpcionesRespuestaCDU024({
 
     if (subflujo === "CU029") {
       const nueva: OpcionRespuestaGestion = {
-        id: `OPC_${Date.now()}`,
+        id: "",
         nombre,
         descripcion,
         opciones: ordenadas,
         estado: "Activa",
       };
-      onActualizarOpcionesRespuesta([nueva, ...opcionesRespuesta]);
+      try {
+        await onActualizarOpcionesRespuesta([nueva, ...opcionesRespuesta]);
+      } catch (error) {
+        setErroresSubflujo([
+          error instanceof Error
+            ? error.message
+            : "No se pudo guardar la opción de respuesta.",
+        ]);
+        return;
+      }
       setErroresSubflujo([]);
       setCreadaNombre(nombre); // Pasos 3 y 4: SI / NO
       return;
@@ -235,7 +268,16 @@ export default function GestionarOpcionesRespuestaCDU024({
           ? { ...op, nombre, descripcion, opciones: ordenadas }
           : op
       );
-      onActualizarOpcionesRespuesta(actualizada);
+      try {
+        await onActualizarOpcionesRespuesta(actualizada);
+      } catch (error) {
+        setErroresSubflujo([
+          error instanceof Error
+            ? error.message
+            : "No se pudo actualizar la opción de respuesta.",
+        ]);
+        return;
+      }
       limpiarSubflujo();
       setAviso(`CU030 finalizado: se modificó "${nombre}".`);
     }
@@ -256,14 +298,23 @@ export default function GestionarOpcionesRespuestaCDU024({
   };
 
   // 5.B: Eliminar -> CU031 - Dar de baja Opción de Respuesta
-  const eliminarSeleccionada = () => {
+  const eliminarSeleccionada = async () => {
     if (!opcionSeleccionada) return;
     const actualizada = opcionesRespuesta.map((op) =>
       op.id === opcionSeleccionada.id
         ? { ...op, estado: "Dada de baja" as const }
         : op
     );
-    onActualizarOpcionesRespuesta(actualizada);
+    try {
+      await onActualizarOpcionesRespuesta(actualizada);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo eliminar la opción de respuesta."
+      );
+      return;
+    }
     setSeleccionadaId(null);
     limpiarSubflujo();
     setAviso(
@@ -273,16 +324,13 @@ export default function GestionarOpcionesRespuestaCDU024({
 
   // Observación: Salir sin guardar en cualquier flujo
   const salirSinGuardar = () => {
-    if (subflujo !== null) {
-      limpiarSubflujo();
-      setAviso("Saliste sin guardar los cambios.");
-      return;
-    }
     setNombreBusqueda("");
     setCriterioAplicado(null);
     setSeleccionadaId(null);
-    setAviso("Saliste sin guardar los cambios.");
-    onSalir?.();
+    limpiarSubflujo();
+    setError(null);
+    setAviso(null);
+    onSalir();
   };
 
   // <-- Acá va la Parte 3 (JSX y cierre)
@@ -347,6 +395,15 @@ export default function GestionarOpcionesRespuestaCDU024({
         )}
       </section>
 
+      {error && (
+        <p className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800" role="alert">
+          {error}
+        </p>
+      )}
+      <ErrorFeedback
+        errors={[...erroresSubflujo, ...(error ? [error] : [])]}
+      />
+
       {subflujo !== null && (
         <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -381,6 +438,13 @@ export default function GestionarOpcionesRespuestaCDU024({
                 >
                   NO
                 </button>
+                <button
+                  type="button"
+                  onClick={salirSinGuardar}
+                  className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+                >
+                  Cancelar
+                </button>
               </div>
             </div>
           ) : (
@@ -399,6 +463,7 @@ export default function GestionarOpcionesRespuestaCDU024({
                     placeholder="EJ: ESCALA DE FRECUENCIA"
                     className="w-full border p-2 rounded text-black bg-white uppercase"
                   />
+                  <FieldError messages={erroresCampo.nombre} />
                 </div>
 
                 <div>
@@ -414,6 +479,7 @@ export default function GestionarOpcionesRespuestaCDU024({
                     placeholder="EJ: MIDE FRECUENCIA DE CONDUCTAS"
                     className="w-full border p-2 rounded text-black bg-white uppercase"
                   />
+                  <FieldError messages={erroresCampo.descripcion} />
                 </div>
               </div>
 
@@ -423,15 +489,18 @@ export default function GestionarOpcionesRespuestaCDU024({
                 </p>
 
                 <div className="grid sm:grid-cols-[110px_1fr_auto] gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={nuevoItemOrden}
-                    onChange={(e) => setNuevoItemOrden(e.target.value)}
-                    placeholder="Orden"
-                    className="w-full border p-2 rounded text-black bg-white"
-                  />
+                  <div>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={nuevoItemOrden}
+                      onChange={(e) => setNuevoItemOrden(e.target.value)}
+                      placeholder="Orden"
+                      className="w-full border p-2 rounded text-black bg-white"
+                    />
+                    <FieldError messages={erroresCampo.orden} />
+                  </div>
                   <input
                     type="text"
                     value={nuevoItemTexto}
@@ -486,12 +555,13 @@ export default function GestionarOpcionesRespuestaCDU024({
                     ))}
                   </ul>
                 )}
+                <FieldError messages={erroresCampo.item} />
               </div>
 
-              {erroresSubflujo.length > 0 && (
+              {erroresGenerales.length > 0 && (
                 <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
                   <ul className="list-disc pl-5 space-y-1">
-                    {erroresSubflujo.map((msg) => (
+                    {erroresGenerales.map((msg) => (
                       <li key={msg}>{msg}</li>
                     ))}
                   </ul>

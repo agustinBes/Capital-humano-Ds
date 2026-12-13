@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Competencia } from "./DarDeAltaCompetenciaCDU013";
 import type { Factor } from "./DarDeAltaFactorCDU017";
+import {
+  ErrorFeedback,
+  FieldError,
+  mapErrorsToFields,
+} from "./form-errors";
 
 export interface OpcionPonderada {
     orden: number;
@@ -13,30 +18,8 @@ export interface OpcionPonderada {
   export interface GrupoOpcionesRespuesta {
     id: string;
     nombre: string;
-    opciones: { orden: number; descripcion: string }[];
+    opciones: { fila?: number; orden: number; descripcion: string }[];
   }
-  
-  export const GRUPOS_OPCIONES_DEFECTO: GrupoOpcionesRespuesta[] = [
-    {
-      id: "ESCALA_FRECUENCIA",
-      nombre: "ESCALA DE FRECUENCIA",
-      opciones: [
-        { orden: 1, descripcion: "NUNCA" },
-        { orden: 2, descripcion: "A VECES" },
-        { orden: 3, descripcion: "FRECUENTEMENTE" },
-        { orden: 4, descripcion: "SIEMPRE" },
-      ],
-    },
-    {
-      id: "ESCALA_ACUERDO",
-      nombre: "ESCALA DE ACUERDO",
-      opciones: [
-        { orden: 1, descripcion: "EN DESACUERDO" },
-        { orden: 2, descripcion: "NEUTRAL" },
-        { orden: 3, descripcion: "DE ACUERDO" },
-      ],
-    },
-  ];
   
   export const MAX_LONGITUD_PREGUNTA = {
     nombre: 80,
@@ -65,9 +48,8 @@ export interface OpcionPonderada {
     usuarioActual?: string;
     opcionesCargadas?: boolean;
     gruposOpciones?: GrupoOpcionesRespuesta[];
-    onGenerarConIA?: () => void;
-    onActualizarPreguntas: (lista: Pregunta[]) => void;
-    onSalir?: () => void;
+    onActualizarPreguntas: (lista: Pregunta[]) => Promise<void>;
+    onSalir: () => void;
   }
 
 interface CriteriosPregunta {
@@ -111,8 +93,7 @@ export default function GestionarPreguntasCDU020({
   factores,
   usuarioActual = "CONSULTOR",
   opcionesCargadas = true,
-  gruposOpciones = GRUPOS_OPCIONES_DEFECTO,
-  onGenerarConIA,
+  gruposOpciones = [],
   onActualizarPreguntas,
   onSalir,
 }: GestionarPreguntasProps) {
@@ -149,6 +130,21 @@ export default function GestionarPreguntasCDU020({
     const nombreInputRef = useRef<HTMLInputElement>(null);
   const [preguntaAEliminar, setPreguntaAEliminar] = useState<Pregunta | null>( null);
   const [cartelEliminada, setCartelEliminada] = useState<string | null>(null);
+  const { fields: erroresCampo, general: erroresGenerales } =
+    mapErrorsToFields(erroresSubflujo, {
+      competencia: ["competencia"],
+      factor: ["factor"],
+      nombre: ["nombre", "titulo", "título"],
+      pregunta: ["pregunta"],
+      descripcion: ["descripcion", "descripción"],
+      respuesta: [
+        "opcion de respuesta",
+        "opciones de respuesta",
+        "configuracion de opciones",
+        "configuración de opciones",
+      ],
+      ponderaciones: ["ponderacion", "ponderación"],
+    });
   
     const resultados =
       criteriosAplicados === null
@@ -276,17 +272,7 @@ export default function GestionarPreguntasCDU020({
     };
   
     // 1.A.1 -> CU 33 - Generar con IA
-    const iniciarGenerarConIA = () => {
-      if (onGenerarConIA) {
-        onGenerarConIA();
-        return;
-      }
-      setAviso(
-        "Se inicia CU 33 - Generar con IA (pendiente de conectar el generador)."
-      );
-    };
-  
-    const confirmarSubflujo = (e: React.FormEvent) => {
+    const confirmarSubflujo = async (e: React.FormEvent) => {
       e.preventDefault();
       const nombre = formNombre.trim().toUpperCase();
       const preguntaTexto = formPregunta.trim().toUpperCase();
@@ -397,7 +383,7 @@ export default function GestionarPreguntasCDU020({
   
       if (subflujo === "CU021") {
         const nueva: Pregunta = {
-          id: Date.now(),
+          id: 0,
           nombre,
           pregunta: preguntaTexto,
           competenciaId: compIdNum,
@@ -407,7 +393,16 @@ export default function GestionarPreguntasCDU020({
           opcionesPonderadas: opcionesOrdenadas,
           estado: "Activa",
         };
-        onActualizarPreguntas([nueva, ...preguntas]);
+        try {
+          await onActualizarPreguntas([nueva, ...preguntas]);
+        } catch (error) {
+          setErroresSubflujo([
+            error instanceof Error
+              ? error.message
+              : "No se pudo guardar la pregunta.",
+          ]);
+          return;
+        }
         setErroresSubflujo([]);
         setCreadaNombre(nombre);
         return;
@@ -428,7 +423,16 @@ export default function GestionarPreguntasCDU020({
               }
             : p
         );
-        onActualizarPreguntas(actualizada);
+        try {
+          await onActualizarPreguntas(actualizada);
+        } catch (error) {
+          setErroresSubflujo([
+            error instanceof Error
+              ? error.message
+              : "No se pudo actualizar la pregunta.",
+          ]);
+          return;
+        }
         setAviso("La operación ha culminado con éxito");
         limpiarSubflujo();
         }
@@ -461,7 +465,7 @@ export default function GestionarPreguntasCDU020({
           };
         
           // Paso 3: confirmar ELIMINAR -> baja lógica + auditoría + cartel
-          const confirmarEliminacion = () => {
+          const confirmarEliminacion = async () => {
             if (!preguntaAEliminar) return;
             const fechaHora = new Date().toLocaleString("es-AR");
             const nombreEliminada = preguntaAEliminar.nombre;
@@ -477,7 +481,16 @@ export default function GestionarPreguntasCDU020({
                 : p
             );
         
-            onActualizarPreguntas(actualizada);
+            try {
+              await onActualizarPreguntas(actualizada);
+            } catch (error) {
+              setError(
+                error instanceof Error
+                  ? error.message
+                  : "No se pudo eliminar la pregunta."
+              );
+              return;
+            }
             setSeleccionadaId(null);
             limpiarSubflujo();
             setPreguntaAEliminar(null);
@@ -488,7 +501,7 @@ export default function GestionarPreguntasCDU020({
         
           // 3.A: CANCELAR -> datos intactos, termina el CU
           const cancelarEliminacion = () => {
-            setPreguntaAEliminar(null);
+            salirSinGuardar();
           };
         
           // Pasos 4 y 5: presionar cualquier tecla cierra el cartel y termina el CU
@@ -502,22 +515,22 @@ export default function GestionarPreguntasCDU020({
           }, [cartelEliminada])
 
   const salirSinGuardar = () => {
-    if (subflujo !== null) {
-      limpiarSubflujo();
-      setAviso("Saliste sin guardar los cambios.");
-      return;
-    }
     setCriterios(CRITERIOS_VACIOS);
     setCriteriosAplicados(null);
     setSeleccionadaId(null);
+    setPreguntaAEliminar(null);
+    limpiarSubflujo();
     setError(null);
-    setAviso("Saliste sin guardar los cambios.");
-    onSalir?.();
+    setAviso(null);
+    onSalir();
   };
 
   // <-- Acá va la Parte 3 (buscador + formulario CU021/CU022)
   return (
     <div className="space-y-6">
+      <ErrorFeedback
+        errors={[...erroresSubflujo, ...(error ? [error] : [])]}
+      />
       {!opcionesCargadas ? (
         <section className="border p-6 rounded-xl shadow-sm bg-amber-50 border-amber-200 space-y-3">
           <h2 className="text-lg font-bold text-amber-950">
@@ -680,6 +693,13 @@ export default function GestionarPreguntasCDU020({
                     >
                       NO
                     </button>
+                    <button
+                      type="button"
+                      onClick={salirSinGuardar}
+                      className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+                    >
+                      Cancelar
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -719,6 +739,7 @@ export default function GestionarPreguntasCDU020({
                           ))}
                         </select>
                       )}
+                      <FieldError messages={erroresCampo.competencia} />
                     </div>
 
                     <div>
@@ -748,6 +769,7 @@ export default function GestionarPreguntasCDU020({
                           ))}
                         </select>
                       )}
+                      <FieldError messages={erroresCampo.factor} />
                     </div>
                   </div>
 
@@ -765,6 +787,7 @@ export default function GestionarPreguntasCDU020({
                       placeholder="EJ: PARAFRASEO PREVIO"
                       className="w-full border p-2 rounded text-black bg-white uppercase"
                     />
+                    <FieldError messages={erroresCampo.nombre} />
                   </div>
 
                   <div>
@@ -780,6 +803,7 @@ export default function GestionarPreguntasCDU020({
                       placeholder="EJ: ¿CONFIRMA LO QUE ENTENDIÓ ANTES DE RESPONDER?"
                       className="w-full border p-2 rounded text-black bg-white uppercase"
                     />
+                    <FieldError messages={erroresCampo.pregunta} />
                   </div>
 
                   <div>
@@ -794,6 +818,7 @@ export default function GestionarPreguntasCDU020({
                       }
                       className="w-full border p-2 rounded text-black bg-white uppercase"
                     />
+                    <FieldError messages={erroresCampo.descripcion} />
                   </div>
 
                   <div>
@@ -814,6 +839,7 @@ export default function GestionarPreguntasCDU020({
                         </option>
                       ))}
                     </select>
+                    <FieldError messages={erroresCampo.respuesta} />
                   </div>
 
                   {formOpcionesPonderadas.length > 0 && (
@@ -869,28 +895,18 @@ export default function GestionarPreguntasCDU020({
                       </p>
                     </div>
                   )}
+                  <FieldError messages={erroresCampo.ponderaciones} />
 
-                  {erroresSubflujo.length > 0 && (
+                  {erroresGenerales.length > 0 && (
                     <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
                       <ul className="list-disc pl-5 space-y-1">
-                        {erroresSubflujo.map((msg) => (
+                        {erroresGenerales.map((msg) => (
                           <li key={msg}>{msg}</li>
                         ))}
                       </ul>
                     </div>
                   )}
-
                   <div className="flex flex-wrap gap-3">
-                    {subflujo === "CU021" && (
-                      <button
-                        type="button"
-                        onClick={iniciarGenerarConIA}
-                        className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 transition"
-                      >
-                        Generar con IA
-                      </button>
-                    )}
-
                     <button
                       type="submit"
                       className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"

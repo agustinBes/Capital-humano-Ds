@@ -1,112 +1,101 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Candidato } from './GestionarCandidatosCDU002';
+import { useState } from "react";
+import { ErrorFeedback, FieldError } from "./form-errors";
 
 interface ImportarCandidatosProps {
-  onImportar: (nuevosCandidatos: Candidato[]) => void;
+  onImportar: (archivo: File | null) => Promise<string>;
+  onSalir: () => void;
 }
 
 export default function ImportarCandidatosCDU006({
   onImportar,
+  onSalir,
 }: ImportarCandidatosProps) {
-  const [textoCsv, setTextoCsv] = useState(
-    'Sofía Pérez, 40.111.222, sofia@email.com, QA Tester\nDiego Ruiz, 35.444.555, diego@email.com, Backend Developer'
-  );
-
-  const handleArchivoCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const archivo = e.target.files?.[0];
-    if (!archivo) return;
-
-    const lector = new FileReader();
-    lector.onload = (evento) => {
-      const contenido = evento.target?.result;
-      if (typeof contenido === 'string') {
-        setTextoCsv(contenido);
-      }
-    };
-    lector.readAsText(archivo);
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [procesando, setProcesando] = useState(false);
+  const [resultado, setResultado] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const cancelar = () => {
+    setArchivo(null);
+    setResultado(null);
+    setError(null);
+    onSalir();
   };
 
-  const procesarImportacion = (e: React.FormEvent) => {
+  const procesarImportacion = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const lineas = textoCsv
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-
-    const nuevos: Candidato[] = lineas.map((linea, idx) => {
-      const [
-        nombre = 'Sin nombre',
-        dni = '00.000.000',
-        email = 'sin@email.com',
-        puesto = 'General',
-      ] = linea.split(',').map((item) => item.trim());
-
-      return {
-        id: Date.now() + idx,
-        nombre,
-        dni,
-        email,
-        puesto,
-        estado: 'Activo',
-      };
-    });
-
-    if (nuevos.length > 0) {
-      onImportar(nuevos);
+    const formulario = e.currentTarget;
+    setProcesando(true);
+    setResultado(null);
+    setError(null);
+    try {
+      setResultado(await onImportar(archivo));
+      setArchivo(null);
+      formulario instanceof HTMLFormElement && formulario.reset();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo importar el archivo."
+      );
+    } finally {
+      setProcesando(false);
     }
   };
 
   return (
     <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-gray-900">Importar Candidatos</h2>
-        <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">
-          CDU006
-        </span>
+      <div>
+        <h2 className="text-xl font-bold text-gray-900">
+          Importar candidatos (CDU 006)
+        </h2>
+        <p className="text-sm text-gray-600">
+          Seleccioná el archivo CSV que se enviará al backend.
+        </p>
       </div>
 
-      <p className="text-sm text-gray-600">
-        Subí un archivo <strong>.csv / .txt</strong> o pegá un candidato por línea con el formato:{' '}
-        <strong>Nombre, DNI, Email, Puesto</strong>.
-      </p>
-
       <form onSubmit={procesarImportacion} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Seleccionar archivo desde tu dispositivo (opcional)
-          </label>
-          <input
-            type="file"
-            accept=".csv,.txt"
-            onChange={handleArchivoCsv}
-            className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Vista previa / Carga manual de datos
-          </label>
-          <textarea
-            rows={5}
-            value={textoCsv}
-            onChange={(e) => setTextoCsv(e.target.value)}
-            className="w-full border p-3 rounded-lg font-mono text-sm text-black"
-            placeholder="Juan Pérez, 35.123.456, juan@mail.com, Analista Funcional"
-            required
-          />
-        </div>
-
+        <input
+          type="file"
+          accept=".csv,.txt"
+          onChange={(e) => {
+            setArchivo(e.target.files?.[0] ?? null);
+            setError(null);
+          }}
+          className="block w-full text-sm text-gray-600"
+        />
+        <FieldError messages={error ? [error] : []} />
         <button
           type="submit"
-          className="bg-blue-600 text-white px-5 py-2.5 rounded-lg hover:bg-blue-700 transition"
+          disabled={procesando}
+          className="bg-blue-600 text-white px-5 py-2.5 rounded-lg disabled:opacity-50"
         >
-          Procesar e Importar Candidatos
+          {procesando ? "Importando..." : "Importar archivo"}
+        </button>
+        <button
+          type="button"
+          onClick={cancelar}
+          disabled={procesando}
+          className="ml-3 bg-gray-200 text-gray-800 px-5 py-2.5 rounded-lg disabled:opacity-50"
+        >
+          Cancelar
         </button>
       </form>
+
+      {resultado && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-900 space-y-3">
+          <p>{resultado}</p>
+          <button
+            type="button"
+            onClick={onSalir}
+            className="bg-emerald-700 text-white px-4 py-2 rounded-lg"
+          >
+            Aceptar
+          </button>
+        </div>
+      )}
+      <ErrorFeedback errors={error ? [error] : []} />
     </section>
   );
 }

@@ -1,19 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import {
+  ErrorFeedback,
+  FieldError,
+  mapErrorsToFields,
+} from "./form-errors";
 
 export interface Competencia {
   id: number;
   codigo: string;
   nombre: string;
   descripcion: string;
+  tipo: "TECNICA" | "ACTITUDINAL" | "GENERICA";
   estado: "Activa" | "Dada de baja";
 }
 
 interface DarDeAltaCompetenciaProps {
   competencias: Competencia[];
-  onActualizarCompetencias: (lista: Competencia[]) => void;
-  onCerrar?: (mensaje?: string) => void;
+  onActualizarCompetencias: (lista: Competencia[]) => Promise<void>;
+  onCerrar: (mensaje?: string) => void;
 }
 
 export default function DarDeAltaCompetenciaCDU013({
@@ -24,16 +30,25 @@ export default function DarDeAltaCompetenciaCDU013({
   const [codigo, setCodigo] = useState("");
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [tipo, setTipo] = useState<Competencia["tipo"] | "">("");
   const [errores, setErrores] = useState<string[]>([]);
   const [creadaNombre, setCreadaNombre] = useState<string | null>(null);
+  const { fields: erroresCampo, general: erroresGenerales } =
+    mapErrorsToFields(errores, {
+      codigo: ["codigo", "código"],
+      nombre: ["nombre"],
+      descripcion: ["descripcion", "descripción"],
+      tipo: ["tipo", "opcion", "opción"],
+    });
   const resetearCampos = () => {
     setCodigo("");
     setNombre("");
     setDescripcion("");
+    setTipo("");
     setErrores([]);
   };
 
-  const confirmarAlta = (e: React.FormEvent) => {
+  const confirmarAlta = async (e: React.FormEvent) => {
     e.preventDefault();
     const cod = codigo.trim().toUpperCase();
     const nom = nombre.trim().toUpperCase();
@@ -44,6 +59,7 @@ export default function DarDeAltaCompetenciaCDU013({
     if (!cod) omisiones.push("Falta completar Código.");
     if (!nom) omisiones.push("Falta completar Nombre.");
     if (!desc) omisiones.push("Falta completar Descripción.");
+    if (!tipo) omisiones.push("Falta seleccionar el tipo de competencia.");
 
     if (omisiones.length > 0) {
       setErrores(omisiones);
@@ -67,14 +83,24 @@ export default function DarDeAltaCompetenciaCDU013({
     }
 
     const nueva: Competencia = {
-      id: Date.now(),
+      id: 0,
       codigo: cod,
       nombre: nom,
       descripcion: desc,
+      tipo: tipo as Competencia["tipo"],
       estado: "Activa",
     };
 
-    onActualizarCompetencias([nueva, ...competencias]);
+    try {
+      await onActualizarCompetencias([nueva, ...competencias]);
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudo guardar la competencia.",
+      ]);
+      return;
+    }
     setErrores([]);
     setCreadaNombre(nom);
   };
@@ -90,7 +116,7 @@ export default function DarDeAltaCompetenciaCDU013({
     const creada = creadaNombre;
     resetearCampos();
     setCreadaNombre(null);
-    onCerrar?.(
+    onCerrar(
       creada
         ? `CU013 finalizado: se dio de alta "${creada}".`
         : undefined
@@ -100,7 +126,7 @@ export default function DarDeAltaCompetenciaCDU013({
   const cancelar = () => {
     resetearCampos();
     setCreadaNombre(null);
-    onCerrar?.("Saliste sin guardar los cambios.");
+    onCerrar("Saliste sin guardar los cambios.");
   };
   return (
     <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
@@ -140,6 +166,13 @@ export default function DarDeAltaCompetenciaCDU013({
             >
               NO
             </button>
+            <button
+              type="button"
+              onClick={cancelar}
+              className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+            >
+              Cancelar
+            </button>
           </div>
         </div>
       ) : (
@@ -156,6 +189,7 @@ export default function DarDeAltaCompetenciaCDU013({
                 placeholder="EJ: COMP-01"
                 className="w-full border p-2 rounded text-black bg-white uppercase"
               />
+              <FieldError messages={erroresCampo.codigo} />
             </div>
 
             <div>
@@ -169,6 +203,7 @@ export default function DarDeAltaCompetenciaCDU013({
                 placeholder="EJ: COMUNICACIÓN EFECTIVA"
                 className="w-full border p-2 rounded text-black bg-white uppercase"
               />
+              <FieldError messages={erroresCampo.nombre} />
             </div>
           </div>
 
@@ -183,17 +218,38 @@ export default function DarDeAltaCompetenciaCDU013({
               placeholder="EJ: CAPACIDAD DE EXPRESAR IDEAS CON CLARIDAD..."
               className="w-full border p-2 rounded text-black bg-white uppercase"
             />
+            <FieldError messages={erroresCampo.descripcion} />
           </div>
 
-          {errores.length > 0 && (
+          <div>
+            <label className="block text-sm font-medium mb-1 text-gray-800">
+              Tipo
+            </label>
+            <select
+              value={tipo}
+              onChange={(e) =>
+                setTipo(e.target.value as Competencia["tipo"] | "")
+              }
+              className="w-full border p-2 rounded text-black bg-white"
+            >
+              <option value="">Seleccionar tipo...</option>
+              <option value="TECNICA">Técnica</option>
+              <option value="ACTITUDINAL">Actitudinal</option>
+              <option value="GENERICA">Genérica</option>
+            </select>
+            <FieldError messages={erroresCampo.tipo} />
+          </div>
+
+          {erroresGenerales.length > 0 && (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
               <ul className="list-disc pl-5 space-y-1">
-                {errores.map((msg) => (
+                {erroresGenerales.map((msg) => (
                   <li key={msg}>{msg}</li>
                 ))}
               </ul>
             </div>
           )}
+          <ErrorFeedback errors={errores} />
 
           <div className="flex gap-3">
             <button

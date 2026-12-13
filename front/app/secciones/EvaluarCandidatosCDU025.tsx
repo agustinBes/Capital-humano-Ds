@@ -6,17 +6,16 @@ import type { Puesto } from "./GestionarPuestosCDU008";
 import type { Competencia } from "./DarDeAltaCompetenciaCDU013";
 import type { Factor } from "./DarDeAltaFactorCDU017";
 import type { Pregunta } from "./GestionarPreguntasCDU020";
+import type { EvaluadosDto } from "../../modelos/backend-api";
+import {
+  ErrorFeedback,
+  FieldError,
+  mapErrorsToFields,
+} from "./form-errors";
 
 export interface CuestionarioGeneradoCDU025 {
   candidatoId: number;
-  apellido: string;
-  nombre: string;
-  tipoDocumento: string;
-  nroDocumento: string;
-  claveIngreso: string;
-  puestoId: number;
-  estado: "activo";
-  modeloSnapshot: string;
+  datos: EvaluadosDto;
 }
 
 interface EvaluarCandidatosProps {
@@ -26,19 +25,27 @@ interface EvaluarCandidatosProps {
   factores?: Factor[];
   preguntas?: Pregunta[];
   candidatosConCuestionarioActivo?: number[];
-  onGuardarEvaluacion?: (
-    candidatoId: number,
-    puntaje: number,
-    observaciones: string
-  ) => void;
-  onEvaluacionGenerada?: (items: CuestionarioGeneradoCDU025[]) => void;
-  onSalir?: () => void;
+  onCrearCuestionarios: (
+    puestoId: number,
+    candidatosIds: number[]
+  ) => Promise<EvaluadosDto[]>;
+  onExportarCandidatos: (
+    items: EvaluadosDto[],
+    nombrePuesto: string
+  ) => Promise<{ blob: Blob; filename: string }>;
+  onSalir: () => void;
 }
 
-function separarApellidoNombre(nombreCompleto: string): {
+function separarApellidoNombre(nombreCompleto: string, apellidoActual: string): {
   apellido: string;
   nombre: string;
 } {
+  if (apellidoActual) {
+    return {
+      apellido: apellidoActual.toUpperCase(),
+      nombre: nombreCompleto.toUpperCase(),
+    };
+  }
   const partes = nombreCompleto.trim().split(/\s+/).filter(Boolean);
   if (partes.length <= 1) {
     return {
@@ -52,32 +59,6 @@ function separarApellidoNombre(nombreCompleto: string): {
   };
 }
 
-function generarClave8(): string {
-  const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const digitos = "23456789";
-  const todos = letras + digitos;
-  const chars = [
-    letras[Math.floor(Math.random() * letras.length)],
-    digitos[Math.floor(Math.random() * digitos.length)],
-  ];
-  while (chars.length < 8) {
-    chars.push(todos[Math.floor(Math.random() * todos.length)]);
-  }
-  return chars.sort(() => Math.random() - 0.5).join("");
-}
-
-function nombreArchivoXls(nombreFuncion: string): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const limpio = nombreFuncion
-    .trim()
-    .replace(/\s+/g, "")
-    .replace(/[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_-]/g, "");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
-    d.getDate()
-  )}-${pad(d.getHours())}-${pad(d.getMinutes())}-${limpio || "Funcion"}.xls`;
-}
-
 export default function EvaluarCandidatosCDU025({
   candidatos,
   puestos = [],
@@ -85,11 +66,11 @@ export default function EvaluarCandidatosCDU025({
   factores = [],
   preguntas = [],
   candidatosConCuestionarioActivo = [],
-  onGuardarEvaluacion,
-  onEvaluacionGenerada,
+  onCrearCuestionarios,
+  onExportarCandidatos,
   onSalir,
 }: EvaluarCandidatosProps) {
-  const candidatosActivos = candidatos.filter((c) => c.estado === "Activo");
+  const candidatosActivos = candidatos;
   const puestosActivos = puestos.filter((p) => p.estado === "Activo");
 
   const [paso, setPaso] = useState<1 | 2 | 3 | 4>(1);
@@ -107,15 +88,20 @@ export default function EvaluarCandidatosCDU025({
     []
   );
   const [generados, setGenerados] = useState<CuestionarioGeneradoCDU025[]>([]);
-  const [activosLocales, setActivosLocales] = useState<number[]>([]);
+  const [generando, setGenerando] = useState(false);
+  const [exportando, setExportando] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const { fields: erroresCampo, general: erroresGenerales } =
+    mapErrorsToFields(error ? [error] : [], {
+      candidatos: ["candidato"],
+      puesto: ["funcion", "función", "puesto"],
+    });
 
   // <-- Acá va la Parte 2 (acciones de pasos 2–18 y flujos alternativos)
   const idsConCuestionarioActivo = new Set<number>([
     ...candidatosConCuestionarioActivo,
-    ...activosLocales,
   ]);
 
   const hayFiltro =
@@ -127,7 +113,7 @@ export default function EvaluarCandidatosCDU025({
   const candidatosEncontrados = !hayFiltro
     ? candidatosActivos
     : candidatosActivos.filter((c) => {
-        const { apellido, nombre } = separarApellidoNombre(c.nombre);
+        const { apellido, nombre } = separarApellidoNombre(c.nombre, c.apellido);
         const apeQ = filtroApellido.trim().toUpperCase();
         const nomQ = filtroNombre.trim().toUpperCase();
         const numQ = filtroNumero.trim();
@@ -254,7 +240,7 @@ export default function EvaluarCandidatosCDU025({
   };
 
   // Pasos 10, 10.A y 11: generar claves de 8 caracteres bajo el mismo modelo
-  const irAPaso3 = () => {
+  const irAPaso3 = async () => {
     if (!puestoSeleccionado) {
       setError("Se debe seleccionar una función.");
       return;
@@ -266,69 +252,80 @@ export default function EvaluarCandidatosCDU025({
       return;
     }
 
-    const modeloSnapshot = `${puestoSeleccionado.codigo}-${Date.now()}`;
-    const lista: CuestionarioGeneradoCDU025[] = candidatosAEvaluar.map((c) => {
-      const { apellido, nombre } = separarApellidoNombre(c.nombre);
-      return {
-        candidatoId: c.id,
-        apellido,
-        nombre,
-        tipoDocumento: "DNI",
-        nroDocumento: c.dni,
-        claveIngreso: generarClave8(),
-        puestoId: puestoSeleccionado.id,
-        estado: "activo",
-        modeloSnapshot,
-      };
-    });
-
     setError(null);
-    setGenerados(lista);
-    setPaso(3);
+    setGenerando(true);
+    try {
+      const datosGenerados = await onCrearCuestionarios(
+        puestoSeleccionado.id,
+        candidatosAEvaluar.map((candidato) => candidato.id)
+      );
+      if (datosGenerados.length !== candidatosAEvaluar.length) {
+        throw new Error(
+          "El backend devolvió una cantidad inesperada de cuestionarios."
+        );
+      }
+
+      const lista: CuestionarioGeneradoCDU025[] = datosGenerados.map(
+        (datos) => {
+          const candidato = candidatosAEvaluar.find(
+            (item) => item.dni === datos["Numero de Documento"]
+          );
+          if (!candidato) {
+            throw new Error(
+              "No se pudo asociar una clave generada con su candidato."
+            );
+          }
+          return { candidatoId: candidato.id, datos };
+        }
+      );
+      setGenerados(lista);
+      setPaso(3);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "No se pudieron generar los cuestionarios."
+      );
+    } finally {
+      setGenerando(false);
+    }
   };
 
-  // Pasos 12 y 13: guardar cuestionarios en estado "activo" y preguntar por Excel
+  // Los cuestionarios ya se guardaron en el backend al generarlos.
   const finalizarGeneracion = () => {
-    if (!puestoSeleccionado) return;
-    setActivosLocales((prev) =>
-      Array.from(new Set([...prev, ...generados.map((g) => g.candidatoId)]))
-    );
-    onEvaluacionGenerada?.(generados);
-
-    for (const item of generados) {
-      onGuardarEvaluacion?.(
-        item.candidatoId,
-        0,
-        `Cuestionario activo (${puestoSeleccionado.nombre}) | Clave: ${item.claveIngreso}`
-      );
-    }
-
     setError(null);
     setPaso(4);
   };
 
-  // Pasos 14–18: descargar archivo aaaa-mm-dd-hh-mm-NombreFunción.xls
-  const exportarExcel = () => {
+  const exportarExcel = async () => {
     if (!puestoSeleccionado) return;
-    const encabezado = "Apellido\tNombre\tTipo documento\tNrodocumento\tClave de ingreso";
-    const filas = generados.map(
-      (g) =>
-        `${g.apellido}\t${g.nombre}\t${g.tipoDocumento}\t${g.nroDocumento}\t${g.claveIngreso}`
-    );
-    const contenido = [encabezado, ...filas].join("\n");
-    const blob = new Blob([contenido], {
-      type: "application/vnd.ms-excel;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = nombreArchivoXls(puestoSeleccionado.nombre);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-
-    cancelarYVolver("Evaluación guardada y archivo Excel generado.");
+    setExportando(true);
+    setError(null);
+    try {
+      const archivo = await onExportarCandidatos(
+        generados.map((item) => item.datos),
+        puestoSeleccionado.nombre
+      );
+      const blob = archivo.blob;
+      const filename = archivo.filename;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      cancelarYVolver("Cuestionarios guardados y archivo CSV generado.");
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo exportar la lista de candidatos."
+      );
+    } finally {
+      setExportando(false);
+    }
   };
 
   // 9.A.2–9.A.3, 12.A y 14.A: volver a pantalla principal
@@ -345,12 +342,13 @@ export default function EvaluarCandidatosCDU025({
     setGenerados([]);
     setError(null);
     setAviso(mensaje ?? null);
-    onSalir?.();
+    onSalir();
   };
 
   // <-- Acá va la Parte 3 (JSX de los 4 pasos y cierre)
   return (
     <section className="border p-6 rounded-xl shadow-sm bg-white space-y-5">
+      <ErrorFeedback errors={error ? [error] : []} />
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">
@@ -442,7 +440,8 @@ export default function EvaluarCandidatosCDU025({
                   <tbody>
                     {candidatosEncontrados.map((c) => {
                       const { apellido, nombre } = separarApellidoNombre(
-                        c.nombre
+                        c.nombre,
+                        c.apellido
                       );
                       const marcado = marcadosBuscar.includes(c.id);
                       return (
@@ -480,6 +479,7 @@ export default function EvaluarCandidatosCDU025({
               </div>
             )}
           </div>
+          <FieldError messages={erroresCampo.candidatos} />
 
           <div className="space-y-2 bg-gray-50 p-4 rounded-xl border">
             <div className="flex items-center justify-between gap-2">
@@ -580,6 +580,7 @@ export default function EvaluarCandidatosCDU025({
                 </option>
               ))}
             </select>
+            <FieldError messages={erroresCampo.puesto} />
           </div>
 
           {puestoSeleccionado && (
@@ -623,9 +624,10 @@ export default function EvaluarCandidatosCDU025({
               <button
                 type="button"
                 onClick={irAPaso3}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+                disabled={generando}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition disabled:opacity-50"
               >
-                Siguiente
+                {generando ? "Generando cuestionarios..." : "Siguiente"}
               </button>
 
               <button
@@ -635,6 +637,13 @@ export default function EvaluarCandidatosCDU025({
               >
                 Volver
               </button>
+              <button
+                type="button"
+                onClick={() => cancelarYVolver()}
+                className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+              >
+                Cancelar
+              </button>
             </div>
           )}
         </div>
@@ -643,7 +652,7 @@ export default function EvaluarCandidatosCDU025({
       {paso === 3 && (
         <div className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900">
-            Candidatos a evaluar y claves de ingreso
+            Candidatos asignados y claves de ingreso
           </h3>
 
           <div className="overflow-x-auto bg-white rounded-lg border">
@@ -664,13 +673,17 @@ export default function EvaluarCandidatosCDU025({
                     className="border-b last:border-b-0"
                   >
                     <td className="p-2.5 font-medium text-gray-900">
-                      {g.apellido}
+                      {g.datos.apellido}
                     </td>
-                    <td className="p-2.5 text-gray-900">{g.nombre}</td>
-                    <td className="p-2.5 text-gray-800">{g.tipoDocumento}</td>
-                    <td className="p-2.5 text-gray-800">{g.nroDocumento}</td>
+                    <td className="p-2.5 text-gray-900">{g.datos.nombre}</td>
+                    <td className="p-2.5 text-gray-800">
+                      {g.datos["tipoDocumento de Documento"]}
+                    </td>
+                    <td className="p-2.5 text-gray-800">
+                      {g.datos["Numero de Documento"]}
+                    </td>
                     <td className="p-2.5 font-mono font-bold text-blue-900">
-                      {g.claveIngreso}
+                      {g.datos["clave de ingreso"]}
                     </td>
                   </tr>
                 ))}
@@ -701,18 +714,18 @@ export default function EvaluarCandidatosCDU025({
       {paso === 4 && puestoSeleccionado && (
         <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
           <p className="text-sm font-medium text-emerald-950">
-            Cuestionarios guardados en estado &quot;activo&quot;. ¿Deseás
-            exportar la lista de candidatos con sus claves a{" "}
-            <strong>{nombreArchivoXls(puestoSeleccionado.nombre)}</strong>?
+            Cuestionarios guardados en el sistema. ¿Deseás exportar la lista de
+            candidatos con sus claves en formato CSV?
           </p>
 
           <div className="flex gap-3">
             <button
               type="button"
               onClick={exportarExcel}
+              disabled={exportando}
               className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition"
             >
-              Guardar Excel
+              {exportando ? "Exportando..." : "Descargar CSV"}
             </button>
 
             <button
@@ -726,9 +739,11 @@ export default function EvaluarCandidatosCDU025({
         </div>
       )}
 
-      {error && (
+      {erroresGenerales.length > 0 && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
-          {error}
+          {erroresGenerales.map((message, index) => (
+            <p key={`${message}-${index}`}>{message}</p>
+          ))}
         </div>
       )}
 

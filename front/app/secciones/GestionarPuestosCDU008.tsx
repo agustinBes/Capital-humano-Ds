@@ -1,14 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import type { Competencia } from "./DarDeAltaCompetenciaCDU013";
+import {
+  ErrorFeedback,
+  FieldError,
+  mapErrorsToFields,
+} from "./form-errors";
 
 
 
 
 interface GestionarPuestosProps {
   puestos: Puesto[];
-  onActualizarPuestos: (lista: Puesto[]) => void;
-  onSalir?: () => void;
+  competencias: Competencia[];
+  onActualizarPuestos: (lista: Puesto[]) => Promise<void>;
+  onSalir: () => void;
 }
 
 interface CriteriosBusqueda {
@@ -43,6 +50,7 @@ function filtrarPuestos(
 }
 export interface CaracteristicaPuesto {
   competencia: string;
+  competenciaId: number;
   ponderacion: number;
 }
 
@@ -58,6 +66,7 @@ export interface Puesto {
 }
 export default function GestionarPuestosCDU008({
   puestos,
+  competencias,
   onActualizarPuestos,
   onSalir,
 }: GestionarPuestosProps) {
@@ -84,6 +93,15 @@ export default function GestionarPuestosCDU008({
 
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { fields: erroresCampo, general: erroresGenerales } =
+    mapErrorsToFields(erroresAlta, {
+      codigo: ["codigo", "código"],
+      nombre: ["nombre"],
+      empresa: ["empresa", "longitud excedida"],
+      descripcion: ["descripcion", "descripción"],
+      competencia: ["competencia", "caracteristica", "característica"],
+      ponderacion: ["ponderacion", "ponderación", "calificacion"],
+    });
 
   const resultados =
     criteriosAplicados === null
@@ -159,14 +177,18 @@ export default function GestionarPuestosCDU008({
     };
   
     const agregarCaracteristica = () => {
-      const competencia = compInput.trim().toUpperCase();
+      const competenciaId = Number(compInput);
+      const competenciaSeleccionada = competencias.find(
+        (item) => item.id === competenciaId
+      );
+      const competencia = competenciaSeleccionada?.nombre ?? "";
       const ponderacion = Number(pondInput);
       const fallas: string[] = [];
   
       if (!competencia) {
-        fallas.push("Ingresá una competencia.");
+        fallas.push("Seleccioná una competencia.");
       } else if (
-        formCaracteristicas.some((c) => c.competencia === competencia)
+        formCaracteristicas.some((c) => c.competenciaId === competenciaId)
       ) {
         fallas.push(`La competencia "${competencia}" ya fue agregada.`);
       }
@@ -185,7 +207,10 @@ export default function GestionarPuestosCDU008({
         return;
       }
   
-      setFormCaracteristicas((prev) => [...prev, { competencia, ponderacion }]);
+      setFormCaracteristicas((prev) => [
+        ...prev,
+        { competencia, competenciaId, ponderacion },
+      ]);
       setCompInput("");
       setPondInput("");
       setErroresAlta([]);
@@ -197,7 +222,7 @@ export default function GestionarPuestosCDU008({
       );
     };
   
-    const confirmarSubflujo = (e: React.FormEvent) => {
+    const confirmarSubflujo = async (e: React.FormEvent) => {
       e.preventDefault();
       const codigo = formCodigo.trim().toUpperCase();
       const nombre = formNombre.trim().toUpperCase();
@@ -211,9 +236,9 @@ export default function GestionarPuestosCDU008({
         if (!nombre) omisiones.push("Falta completar Nombre del Puesto.");
         if (!descripcion) omisiones.push("Falta completar Descripción.");
         if (!empresa) omisiones.push("Falta completar Empresa.");
-        if (formCaracteristicas.length === 0) {
+        if (formCaracteristicas.length < 2) {
           omisiones.push(
-            "Falta agregar al menos una Característica del Puesto (competencia y ponderación)."
+            "Agregá al menos dos características (competencia y ponderación)."
           );
         }
   
@@ -243,7 +268,7 @@ export default function GestionarPuestosCDU008({
         }
   
         const nuevo: Puesto = {
-          id: Date.now(),
+          id: 0,
           codigo,
           nombre,
           descripcion,
@@ -251,15 +276,38 @@ export default function GestionarPuestosCDU008({
           caracteristicas: formCaracteristicas,
           estado: "Activo",
         };
-        onActualizarPuestos([nuevo, ...puestos]);
+        try {
+          await onActualizarPuestos([nuevo, ...puestos]);
+        } catch (error) {
+          setErroresAlta([
+            error instanceof Error
+              ? error.message
+              : "No se pudo guardar el puesto.",
+          ]);
+          return;
+        }
         setErroresAlta([]);
         setPuestoCreadoNombre(nombre); // Pasos 3 y 4: pregunta SI / NO
         return;
       }
   
       if (subflujo === "CU010" && puestoSeleccionado) {
-        if (!codigo || !nombre || !empresa) {
-          setError("Completá Código, Nombre del Puesto y Empresa.");
+        const erroresModificacion: string[] = [];
+        if (!codigo) erroresModificacion.push("Falta completar Código.");
+        if (!nombre) erroresModificacion.push("Falta completar Nombre del Puesto.");
+        if (descripcion.length < 30) {
+          erroresModificacion.push(
+            "La descripción requiere al menos 30 caracteres."
+          );
+        }
+        if (!empresa) erroresModificacion.push("Falta completar Empresa.");
+        if (formCaracteristicas.length < 2) {
+          erroresModificacion.push(
+            "El puesto debe asociar al menos dos competencias."
+          );
+        }
+        if (erroresModificacion.length > 0) {
+          setErroresAlta(erroresModificacion);
           return;
         }
         const actualizada = puestos.map((p) =>
@@ -274,7 +322,16 @@ export default function GestionarPuestosCDU008({
               }
             : p
         );
-        onActualizarPuestos(actualizada);
+        try {
+          await onActualizarPuestos(actualizada);
+        } catch (error) {
+          setErroresAlta([
+            error instanceof Error
+              ? error.message
+              : "No se pudo actualizar el puesto.",
+          ]);
+          return;
+        }
         setAviso(`CU010 finalizado: se modificó "${nombre}" (${codigo}).`);
         limpiarSubflujo();
       }
@@ -295,7 +352,7 @@ export default function GestionarPuestosCDU008({
       }
     };
   
-    const eliminarSeleccionado = () => {
+    const eliminarSeleccionado = async () => {
       if (!puestoSeleccionado) {
         setError("Seleccioná un puesto de la lista antes de presionar Eliminar.");
         return;
@@ -306,7 +363,16 @@ export default function GestionarPuestosCDU008({
           ? { ...p, estado: "Dado de baja" as const }
           : p
       );
-      onActualizarPuestos(actualizada);
+      try {
+        await onActualizarPuestos(actualizada);
+      } catch (error) {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "No se pudo eliminar el puesto."
+        );
+        return;
+      }
       setSeleccionadoId(null);
       limpiarSubflujo();
       setAviso(
@@ -315,22 +381,21 @@ export default function GestionarPuestosCDU008({
     };
   
     const salirSinGuardar = () => {
-      if (subflujo !== null) {
-        limpiarSubflujo();
-        setAviso("Saliste sin guardar los cambios.");
-        return;
-      }
       setCriterios(CRITERIOS_VACIOS);
       setCriteriosAplicados(null);
       setSeleccionadoId(null);
+      limpiarSubflujo();
       setError(null);
-      setAviso("Saliste sin guardar cambios.");
-      onSalir?.();
+      setAviso(null);
+      onSalir();
     };
    // ----------------------------------------------------------
 
     return (
       <div className="space-y-6">
+        <ErrorFeedback
+          errors={[...erroresAlta, ...(error ? [error] : [])]}
+        />
         <section className="border p-6 rounded-xl shadow-sm bg-white space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -464,6 +529,13 @@ export default function GestionarPuestosCDU008({
                 >
                   NO
                 </button>
+                <button
+                  type="button"
+                  onClick={salirSinGuardar}
+                  className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+                >
+                  Cancelar
+                </button>
               </div>
             </div>
           ) : (
@@ -481,6 +553,7 @@ export default function GestionarPuestosCDU008({
                     }
                     className="w-full border p-2 rounded text-black bg-white uppercase"
                   />
+                  <FieldError messages={erroresCampo.codigo} />
                 </div>
 
                 <div>
@@ -495,6 +568,7 @@ export default function GestionarPuestosCDU008({
                     }
                     className="w-full border p-2 rounded text-black bg-white uppercase"
                   />
+                  <FieldError messages={erroresCampo.nombre} />
                 </div>
 
                 <div>
@@ -509,6 +583,7 @@ export default function GestionarPuestosCDU008({
                     }
                     className="w-full border p-2 rounded text-black bg-white uppercase"
                   />
+                  <FieldError messages={erroresCampo.empresa} />
                 </div>
               </div>
 
@@ -524,6 +599,7 @@ export default function GestionarPuestosCDU008({
                   }
                   className="w-full border p-2 rounded text-black bg-white uppercase"
                 />
+                <FieldError messages={erroresCampo.descripcion} />
               </div>
 
               <div className="border rounded-lg p-4 bg-gray-50 space-y-3">
@@ -536,15 +612,26 @@ export default function GestionarPuestosCDU008({
                     <label className="block text-xs font-medium mb-1 text-gray-700">
                       Competencia
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={compInput}
-                      onChange={(e) =>
-                        setCompInput(e.target.value.toUpperCase())
-                      }
-                      placeholder="EJ: TRABAJO EN EQUIPO"
+                      onChange={(e) => setCompInput(e.target.value)}
                       className="w-full border p-2 rounded text-black bg-white uppercase"
-                    />
+                    >
+                      <option value="">Seleccionar competencia...</option>
+                      {competencias
+                        .filter(
+                          (competencia) => competencia.estado === "Activa"
+                        )
+                        .map((competencia) => (
+                          <option
+                            key={competencia.id}
+                            value={String(competencia.id)}
+                          >
+                            {competencia.nombre}
+                          </option>
+                        ))}
+                    </select>
+                    <FieldError messages={erroresCampo.competencia} />
                   </div>
 
                   <div>
@@ -560,6 +647,7 @@ export default function GestionarPuestosCDU008({
                       onChange={(e) => setPondInput(e.target.value)}
                       className="w-full border p-2 rounded text-black bg-white"
                     />
+                    <FieldError messages={erroresCampo.ponderacion} />
                   </div>
 
                   <button
@@ -595,16 +683,15 @@ export default function GestionarPuestosCDU008({
                 )}
               </div>
 
-              {erroresAlta.length > 0 && (
+              {erroresGenerales.length > 0 && (
                 <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
                   <ul className="list-disc pl-5 space-y-1">
-                    {erroresAlta.map((msg) => (
+                    {erroresGenerales.map((msg) => (
                       <li key={msg}>{msg}</li>
                     ))}
                   </ul>
                 </div>
               )}
-
               <div className="flex gap-3">
                 <button
                   type="submit"

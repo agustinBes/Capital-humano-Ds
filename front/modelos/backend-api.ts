@@ -11,6 +11,16 @@ export type CandidatoDto = {
   escolaridad: string;
 };
 
+export type ConsultorDto = {
+  nombre: string;
+  identificador: number;
+};
+
+export type LoginConsultorResponse = {
+  token: string;
+  consultor: ConsultorDto;
+};
+
 export type PuestoCompetenciaDto = {
   nombreCompetencia: string;
   idCompetencia: number;
@@ -170,6 +180,22 @@ export type CuestionarioDto = {
   idCandidato: number;
   idPuesto: number;
   bloques: BloqueDto[];
+  puntajes: number[];
+};
+
+export type RespuestaCuestionarioDto = {
+  id_candidato: number;
+  id_puesto: number;
+  items: {
+    idpregunta: number;
+    NroBloque: number;
+    opcion: number;
+  }[];
+};
+
+export type LoginCandidatoResponse = {
+  token: string;
+  cuestionario: CuestionarioDto;
 };
 
 export type EvaluadosDto = {
@@ -189,5 +215,107 @@ export class BackendApiError extends Error {
     super(message);
     this.name = "BackendApiError";
   }
+}
+
+const API_BASE_URL = "http://localhost:8080";
+
+async function backendFetch(
+  path: string,
+  token: string | null,
+  init: RequestInit = {}
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (
+    typeof init.body === "string" &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new BackendApiError(
+        `No se pudo conectar con el backend en ${API_BASE_URL}.`,
+        0,
+        "Connection error"
+      );
+    }
+    throw error;
+  }
+
+  if (!response.ok) {
+    const body = await response.text();
+    let message = body || response.statusText;
+    try {
+      const errorBody: unknown = JSON.parse(body);
+      if (typeof errorBody === "object" && errorBody !== null) {
+        if ("mensaje" in errorBody && typeof errorBody.mensaje === "string") {
+          message = errorBody.mensaje;
+        } else if ("message" in errorBody && typeof errorBody.message === "string") {
+          message = errorBody.message;
+        } else if ("detail" in errorBody && typeof errorBody.detail === "string") {
+          message = errorBody.detail;
+        } else if ("error" in errorBody && typeof errorBody.error === "string") {
+          message = errorBody.error;
+        }
+      }
+    } catch {
+      // The response body is plain text rather than a JSON error.
+    }
+    throw new BackendApiError(message, response.status, response.statusText);
+  }
+
+  return response;
+}
+
+export async function backendJson<T>(
+  path: string,
+  token: string | null,
+  init: RequestInit = {}
+): Promise<T> {
+  const response = await backendFetch(path, token, init);
+  const body = await response.text();
+  if (!body) {
+    throw new BackendApiError(
+      "El backend devolvió una respuesta vacía.",
+      response.status,
+      response.statusText
+    );
+  }
+  try {
+    const data: unknown = JSON.parse(body);
+    return data as T;
+  } catch {
+    throw new BackendApiError(
+      "El backend devolvió una respuesta JSON inválida.",
+      response.status,
+      response.statusText
+    );
+  }
+}
+
+export async function backendText(
+  path: string,
+  token: string,
+  init: RequestInit = {}
+): Promise<string> {
+  const response = await backendFetch(path, token, init);
+  return response.text();
+}
+
+export async function backendBlob(
+  path: string,
+  token: string,
+  init: RequestInit = {}
+): Promise<Blob> {
+  const response = await backendFetch(path, token, init);
+  return response.blob();
 }
 

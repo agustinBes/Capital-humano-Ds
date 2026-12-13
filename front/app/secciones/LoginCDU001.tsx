@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ErrorFeedback, FieldError } from "./form-errors";
 
 export type RolUsuario = "consultor" | "candidato";
 
@@ -16,36 +17,58 @@ export default function LoginCDU001({ onLogin }: LoginProps) {
   const [rol, setRol] = useState<RolUsuario>("consultor");
   const [usuario, setUsuario] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [errores, setErrores] = useState({
+    usuario: "",
+    password: "",
+  });
+  const erroresVisibles = Object.values(errores).filter(Boolean);
 
   function cambiarRol(nuevoRol: RolUsuario) {
     setRol(nuevoRol);
     setUsuario("");
     setPassword("");
-    setError("");
+    setErrores({ usuario: "", password: "" });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!usuario.trim() || !password.trim()) {
-      setError(
-        rol === "consultor"
-          ? "Completá usuario y contraseña."
-          : "Completá número de documento y clave."
-      );
+    const usuarioLimpio = usuario.trim();
+    if (
+      !usuarioLimpio ||
+      !password.trim() ||
+      (rol === "candidato" && !/^\d{6,15}$/.test(usuarioLimpio))
+    ) {
+      setErrores({
+        usuario: !usuarioLimpio
+          ? rol === "consultor"
+            ? "Completá el usuario."
+            : "Completá el número de documento."
+          : rol === "candidato" && !/^\d{6,15}$/.test(usuarioLimpio)
+            ? "El DNI debe contener entre 6 y 15 números."
+            : "",
+        password: password.trim()
+          ? ""
+          : rol === "consultor"
+            ? "Completá la contraseña."
+            : "Completá la clave.",
+      });
       return;
     }
 
-    setError("");
+    setErrores({ usuario: "", password: "" });
     try {
-      await onLogin(usuario.trim(), password, rol);
+      await onLogin(usuarioLimpio, password, rol);
     } catch (error) {
-      setError(
+      const message =
         error instanceof Error
           ? error.message
-          : "No se pudo iniciar sesión. Intentá nuevamente."
-      );
+          : "No se pudo iniciar sesión. Intentá nuevamente.";
+      const errorDocumento = /documento|dni|tipodocumento/i.test(message);
+      setErrores({
+        usuario: errorDocumento ? message : "",
+        password: errorDocumento ? "" : message,
+      });
     }
   }
 
@@ -78,22 +101,28 @@ export default function LoginCDU001({ onLogin }: LoginProps) {
           </button>
         </div>
 
-        {error && <div className="alert alert-danger py-2">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="mb-3">
             <label className="form-label">
-              {rol === "consultor" ? "Usuario" : "Número de documento"}
+              {rol === "consultor" ? "Usuario" : "DNI"}
             </label>
             <input
               type="text"
               className="form-control"
+              inputMode={rol === "candidato" ? "numeric" : undefined}
               value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
+              onChange={(e) => {
+                setUsuario(e.target.value);
+                setErrores((actuales) => ({
+                  ...actuales,
+                  usuario: "",
+                }));
+              }}
               placeholder={
-                rol === "consultor" ? "Ingresá tu usuario" : "Ej: 30111222"
+                rol === "consultor" ? "Ingresá tu usuario" : "Ingresá tu DNI"
               }
             />
+            <FieldError messages={errores.usuario ? [errores.usuario] : []} />
           </div>
 
           <div className="mb-3">
@@ -104,13 +133,24 @@ export default function LoginCDU001({ onLogin }: LoginProps) {
               type="password"
               className="form-control"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setErrores((actuales) => ({
+                  ...actuales,
+                  password: "",
+                }));
+              }}
               placeholder="••••••••"
             />
+            <FieldError messages={errores.password ? [errores.password] : []} />
           </div>
 
+          <ErrorFeedback errors={erroresVisibles} />
+
           <button type="submit" className="btn btn-primary w-100">
-            {rol === "consultor" ? "Ingresar como Consultor" : "Comenzar Cuestionario"}
+            {rol === "consultor"
+              ? "Ingresar como Consultor"
+              : "Comenzar Cuestionario"}
           </button>
         </form>
       </div>

@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import type { Competencia } from "./DarDeAltaCompetenciaCDU013";
+import {
+  ErrorFeedback,
+  FieldError,
+  mapErrorsToFields,
+} from "./form-errors";
 
 export interface Factor {
   id: number;
@@ -16,8 +21,8 @@ export interface Factor {
 interface DarDeAltaFactorProps {
   factores: Factor[];
   competencias: Competencia[];
-  onActualizarFactores: (lista: Factor[]) => void;
-  onCerrar?: (mensaje?: string) => void;
+  onActualizarFactores: (lista: Factor[]) => Promise<void>;
+  onCerrar: (mensaje?: string) => void;
 }
 
 export default function DarDeAltaFactorCDU017({
@@ -35,6 +40,14 @@ export default function DarDeAltaFactorCDU017({
   const [nroOrden, setNroOrden] = useState<string>("");
   const [errores, setErrores] = useState<string[]>([]);
   const [creadoNombre, setCreadoNombre] = useState<string | null>(null);
+  const { fields: erroresCampo, general: erroresGenerales } =
+    mapErrorsToFields(errores, {
+      codigo: ["codigo", "código"],
+      nombre: ["nombre"],
+      descripcion: ["descripcion", "descripción"],
+      competencia: ["competencia"],
+      orden: ["orden", "nro de orden", "numero de orden"],
+    });
 
   const compIdNum = Number(competenciaId);
   const ordenesOcupados =
@@ -77,7 +90,7 @@ export default function DarDeAltaFactorCDU017({
     setNroOrden(String(libre));
   };
 
-  const confirmarAlta = (e: React.FormEvent) => {
+  const confirmarAlta = async (e: React.FormEvent) => {
     e.preventDefault();
     const cod = codigo.trim().toUpperCase();
     const nom = nombre.trim().toUpperCase();
@@ -129,7 +142,7 @@ export default function DarDeAltaFactorCDU017({
     }
 
     const nuevo: Factor = {
-      id: Date.now(),
+      id: 0,
       codigo: cod,
       nombre: nom,
       descripcion: desc,
@@ -138,7 +151,16 @@ export default function DarDeAltaFactorCDU017({
       estado: "Activo",
     };
 
-    onActualizarFactores([nuevo, ...factores]);
+    try {
+      await onActualizarFactores([nuevo, ...factores]);
+    } catch (error) {
+      setErrores([
+        error instanceof Error
+          ? error.message
+          : "No se pudo guardar el factor.",
+      ]);
+      return;
+    }
     setErrores([]);
     setCreadoNombre(nom);
   };
@@ -154,7 +176,7 @@ export default function DarDeAltaFactorCDU017({
     const creado = creadoNombre;
     resetearCampos();
     setCreadoNombre(null);
-    onCerrar?.(
+    onCerrar(
       creado ? `CU017 finalizado: se dio de alta "${creado}".` : undefined
     );
   };
@@ -162,7 +184,7 @@ export default function DarDeAltaFactorCDU017({
   const cancelar = () => {
     resetearCampos();
     setCreadoNombre(null);
-    onCerrar?.("Saliste sin guardar los cambios.");
+    onCerrar("Saliste sin guardar los cambios.");
   };
   const opcionesOrden = Array.from(
     { length: Math.max(10, siguienteOrdenLibre + 2) },
@@ -221,6 +243,13 @@ export default function DarDeAltaFactorCDU017({
             >
               NO
             </button>
+            <button
+              type="button"
+              onClick={cancelar}
+              className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+            >
+              Cancelar
+            </button>
           </div>
         </div>
       ) : (
@@ -237,6 +266,7 @@ export default function DarDeAltaFactorCDU017({
                 placeholder="EJ: FAC-01"
                 className="w-full border p-2 rounded text-black bg-white uppercase"
               />
+              <FieldError messages={erroresCampo.codigo} />
             </div>
 
             <div>
@@ -250,6 +280,7 @@ export default function DarDeAltaFactorCDU017({
                 placeholder="EJ: ESCUCHA ACTIVA"
                 className="w-full border p-2 rounded text-black bg-white uppercase"
               />
+              <FieldError messages={erroresCampo.nombre} />
             </div>
           </div>
 
@@ -264,6 +295,7 @@ export default function DarDeAltaFactorCDU017({
               placeholder="EJ: PRESTA ATENCIÓN Y CONFIRMA LO COMPRENDIDO..."
               className="w-full border p-2 rounded text-black bg-white uppercase"
             />
+            <FieldError messages={erroresCampo.descripcion} />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
@@ -283,6 +315,7 @@ export default function DarDeAltaFactorCDU017({
                   </option>
                 ))}
               </select>
+              <FieldError messages={erroresCampo.competencia} />
             </div>
 
             <div>
@@ -302,6 +335,7 @@ export default function DarDeAltaFactorCDU017({
                   </option>
                 ))}
               </select>
+              <FieldError messages={erroresCampo.orden} />
 
               {competenciaId !== "" && (
                 <p className="text-xs text-gray-500 mt-1">
@@ -315,15 +349,16 @@ export default function DarDeAltaFactorCDU017({
             </div>
           </div>
 
-          {errores.length > 0 && (
+          {erroresGenerales.length > 0 && (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
               <ul className="list-disc pl-5 space-y-1">
-                {errores.map((msg) => (
+                {erroresGenerales.map((msg) => (
                   <li key={msg}>{msg}</li>
                 ))}
               </ul>
             </div>
           )}
+          <ErrorFeedback errors={errores} />
 
           <div className="flex gap-3">
             <button
