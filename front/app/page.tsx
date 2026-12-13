@@ -20,7 +20,10 @@ import {
   type PuestoDto,
   type PuestoOrdenMeritoDto,
 } from "../modelos/backend-api";
-import LoginCDU001, { type RolUsuario } from "./secciones/LoginCDU001";
+import LoginCDU001, {
+  type RolUsuario,
+  type TipoDocumentoCandidato,
+} from "./secciones/LoginCDU001";
 import CompletarCuestionarioCDU026 from "./secciones/CompletarCuestionarioCDU026";
 import EvaluarCandidatosCDU025 from "./secciones/EvaluarCandidatosCDU025";
 import EmitirOrdenMeritoCDU028 from "./secciones/EmitirOrdenMeritoCDU028";
@@ -254,7 +257,8 @@ export default function HomePage() {
   async function manejarLogin(
     usuario: string,
     password: string,
-    rol: RolUsuario
+    rol: RolUsuario,
+    tipoDocumento: TipoDocumentoCandidato
   ) {
     if (rol === "consultor") {
       const sesion = await backendJson<LoginConsultorResponse>(
@@ -284,7 +288,7 @@ export default function HomePage() {
       {
         method: "POST",
         body: JSON.stringify({
-          tipoDocumento: "DNI",
+          tipoDocumento,
           documento: usuario,
           clave: password,
         }),
@@ -739,20 +743,17 @@ export default function HomePage() {
           <LoginCDU001 onLogin={manejarLogin} />
         ) : (
           <>
-            {seccion === "inicio" && (
+            {seccion === "inicio" && rolLogueado !== "candidato" && (
               <section className="mx-auto max-w-5xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm md:p-12">
                 <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
-                  {rolLogueado === "candidato"
-                    ? "Panel de candidato"
-                    : "Panel de gestión"}
+                  Panel de gestión
                 </span>
                 <h1 className="mt-5 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
                   ¡Bienvenido/a, {usuarioLogueado}!
                 </h1>
                 <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">
-                  {rolLogueado === "candidato"
-                    ? "Seleccioná Cuestionario en el menú para continuar con la evaluación."
-                    : "Seleccioná una sección del menú para gestionar los datos de selección o consultar las evaluaciones disponibles."}
+                  Seleccioná una sección del menú para gestionar los datos de
+                  selección o consultar las evaluaciones disponibles.
                 </p>
               </section>
             )}
@@ -779,7 +780,7 @@ export default function HomePage() {
                 <CompletarCuestionarioCDU026
                   cuestionario={cuestionarioCandidato}
                   token={token}
-                  onSalir={() => setSeccion("inicio")}
+                  onSalir={manejarLogout}
                 />
               )}
 

@@ -22,22 +22,45 @@ export default function CompletarCuestionarioCDU026({
   const [cuestionario, setCuestionario] =
     useState<CuestionarioDto>(cuestionarioInicial);
   const [respuestas, setRespuestas] = useState<Record<number, string>>({});
-  const [iniciado, setIniciado] = useState(false);
+  const [iniciado, setIniciado] = useState(() =>
+    cuestionarioInicial.bloques.some((bloque) => bloque.completado)
+  );
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preguntasFaltantes, setPreguntasFaltantes] = useState<number[]>([]);
 
+  const totalBloques = cuestionario.bloques.length;
+  const bloquesCompletados = cuestionario.bloques.filter(
+    (bloque) => bloque.completado
+  ).length;
+  const progreso =
+    totalBloques === 0
+      ? 0
+      : Math.round((bloquesCompletados / totalBloques) * 100);
   const bloqueActual =
     cuestionario.bloques.find((bloque) => !bloque.completado) ?? null;
   const completado = cuestionario.bloques.length > 0 && bloqueActual === null;
+  const esUltimoBloque =
+    bloqueActual !== null &&
+    !cuestionario.bloques.some(
+      (bloque) =>
+        bloque.numero > bloqueActual.numero && !bloque.completado
+    );
 
   const enviarBloque = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bloqueActual) return;
+    if (!bloqueActual || guardando) return;
 
     const faltantes = bloqueActual.items.filter(
-      (item) =>
-        !respuestas[item.idPregunta] && item.opcionSeleccionada === null
+      (item) => {
+        const respuesta =
+          respuestas[item.idPregunta] ?? item.opcionSeleccionada;
+        return (
+          respuesta === null ||
+          respuesta === "" ||
+          Number(respuesta) <= 0
+        );
+      }
     );
     if (faltantes.length > 0) {
       setPreguntasFaltantes(faltantes.map((item) => item.idPregunta));
@@ -56,15 +79,6 @@ export default function CompletarCuestionarioCDU026({
       })),
     };
 
-    const parametros = new URLSearchParams();
-    parametros.set("id_candidato", String(cuerpo.id_candidato));
-    parametros.set("id_puesto", String(cuerpo.id_puesto));
-    cuerpo.items.forEach((item, index) => {
-      parametros.set(`items[${index}].idpregunta`, String(item.idpregunta));
-      parametros.set(`items[${index}].NroBloque`, String(item.NroBloque));
-      parametros.set(`items[${index}].opcion`, String(item.opcion));
-    });
-
     setGuardando(true);
     setError(null);
     setPreguntasFaltantes([]);
@@ -74,10 +88,7 @@ export default function CompletarCuestionarioCDU026({
         token,
         {
           method: "PATCH",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-          },
-          body: parametros,
+          body: JSON.stringify(cuerpo),
         }
       );
       setCuestionario(actualizado);
@@ -95,6 +106,29 @@ export default function CompletarCuestionarioCDU026({
 
   return (
     <section className="max-w-3xl mx-auto border p-6 rounded-xl shadow-sm bg-white space-y-5">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-sm font-medium text-gray-700">
+          <span>Progreso del cuestionario</span>
+          <span>
+            {progreso}% ({bloquesCompletados} de {totalBloques} bloques)
+          </span>
+        </div>
+        <div
+          className="h-3 w-full overflow-hidden rounded-full bg-blue-100"
+          role="progressbar"
+          aria-label="Progreso del cuestionario"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progreso}
+          aria-valuetext={`${bloquesCompletados} de ${totalBloques} bloques completados`}
+        >
+          <div
+            className="h-full rounded-full bg-blue-600 transition-all duration-300"
+            style={{ width: `${progreso}%` }}
+          />
+        </div>
+      </div>
+
       <ErrorFeedback
         errors={[
           ...(preguntasFaltantes.length
@@ -126,7 +160,7 @@ export default function CompletarCuestionarioCDU026({
             onClick={onSalir}
             className="bg-gray-200 text-gray-800 font-semibold px-5 py-2.5 rounded-lg"
           >
-            Volver al inicio
+            Cerrar sesión
           </button>
         </div>
       ) : !bloqueActual ? (
@@ -139,7 +173,7 @@ export default function CompletarCuestionarioCDU026({
             onClick={onSalir}
             className="bg-gray-200 text-gray-800 font-semibold px-5 py-2.5 rounded-lg"
           >
-            Volver al inicio
+            Cerrar sesión
           </button>
         </div>
       ) : !iniciado ? (
@@ -161,7 +195,7 @@ export default function CompletarCuestionarioCDU026({
             onClick={onSalir}
             className="ml-3 bg-gray-200 text-gray-800 font-semibold px-5 py-2.5 rounded-lg"
           >
-            Cancelar
+            Salir
           </button>
         </div>
       ) : (
@@ -177,9 +211,10 @@ export default function CompletarCuestionarioCDU026({
               <select
                 value={
                   respuestas[item.idPregunta] ??
-                  (item.opcionSeleccionada === null
-                    ? ""
-                    : String(item.opcionSeleccionada))
+                  (item.opcionSeleccionada !== null &&
+                  item.opcionSeleccionada > 0
+                    ? String(item.opcionSeleccionada)
+                    : "")
                 }
                 onChange={(e) =>
                   {
@@ -211,6 +246,15 @@ export default function CompletarCuestionarioCDU026({
             </div>
           ))}
 
+          {preguntasFaltantes.length > 0 && (
+            <p
+              className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+              role="alert"
+            >
+              Respondé todas las preguntas del bloque antes de continuar.
+            </p>
+          )}
+
           {error && (
             <p className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
               {error}
@@ -222,7 +266,11 @@ export default function CompletarCuestionarioCDU026({
             disabled={guardando}
             className="bg-purple-600 text-white font-semibold px-5 py-2.5 rounded-lg hover:bg-purple-700 disabled:opacity-50"
           >
-            {guardando ? "Guardando..." : "Guardar bloque"}
+            {guardando
+              ? "Guardando bloque..."
+              : esUltimoBloque
+                ? "Finalizar"
+                : "Guardar bloque"}
           </button>
           <button
             type="button"
@@ -230,7 +278,7 @@ export default function CompletarCuestionarioCDU026({
             disabled={guardando}
             className="ml-3 bg-gray-200 text-gray-800 font-semibold px-5 py-2.5 rounded-lg disabled:opacity-50"
           >
-            Cancelar
+            Salir del cuestionario
           </button>
         </form>
       )}
