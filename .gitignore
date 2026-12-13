@@ -3,14 +3,10 @@
 # =========================================================================
 backend/HELP.md
 backend/target/
-backend/.mvn/wrapper/maven-wrapper.jar
 !**/backend/src/main/**/target/
 !**/backend/src/test/**/target/
 
 # === Herramientas del sistema y compilación del backend ===
-backend/.mvn/
-backend/mvnw
-backend/mvnw.cmd
 backend/*.class
 backend/*.log
 
