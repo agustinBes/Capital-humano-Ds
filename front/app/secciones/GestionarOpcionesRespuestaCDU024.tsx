@@ -45,6 +45,8 @@ export default function GestionarOpcionesRespuestaCDU024({
   const [nombreBusqueda, setNombreBusqueda] = useState("");
   const [criterioAplicado, setCriterioAplicado] = useState<string | null>(null);
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
+  const [opcionAEliminar, setOpcionAEliminar] =
+    useState<OpcionRespuestaGestion | null>(null);
 
   const [subflujo, setSubflujo] = useState<SubflujoOpcion>(null);
   const [formNombre, setFormNombre] = useState("");
@@ -308,19 +310,24 @@ export default function GestionarOpcionesRespuestaCDU024({
   };
 
   // 5.B: Eliminar -> CU031 - Dar de baja Opción de Respuesta
-  const eliminarSeleccionada = async () => {
-    if (!opcionSeleccionada) return;
-    if (
-      !window.confirm(
-        `¿Estás seguro de que querés eliminar la opción de respuesta "${opcionSeleccionada.nombre}"?`
-      )
-    ) {
+  const eliminarSeleccionada = () => {
+    if (!opcionSeleccionada) {
+      setError(
+        "Seleccioná una opción de respuesta de la lista antes de presionar Eliminar."
+      );
       return;
     }
 
     setError(null);
+    setAviso(null);
+    setOpcionAEliminar(opcionSeleccionada);
+  };
+
+  const confirmarEliminacion = async () => {
+    if (!opcionAEliminar) return;
+    const nombreEliminada = opcionAEliminar.nombre;
     const actualizada = opcionesRespuesta.map((op) =>
-      op.id === opcionSeleccionada.id
+      op.id === opcionAEliminar.id
         ? { ...op, estado: "Dada de baja" as const }
         : op
     );
@@ -340,8 +347,13 @@ export default function GestionarOpcionesRespuestaCDU024({
       return;
     }
     setSeleccionadaId(null);
+    setOpcionAEliminar(null);
     limpiarSubflujo();
     setAviso(mensajeBackend);
+  };
+
+  const cancelarEliminacion = () => {
+    salirSinGuardar();
   };
 
   // Observación: Salir sin guardar en cualquier flujo
@@ -349,6 +361,7 @@ export default function GestionarOpcionesRespuestaCDU024({
     setNombreBusqueda("");
     setCriterioAplicado(null);
     setSeleccionadaId(null);
+    setOpcionAEliminar(null);
     limpiarSubflujo();
     setError(null);
     setAviso(null);
@@ -650,6 +663,31 @@ export default function GestionarOpcionesRespuestaCDU024({
             </button>
           </div>
         </div>
+
+        {opcionAEliminar && (
+          <div className="p-4 rounded-lg bg-red-50 border border-red-200 space-y-3">
+            <p className="text-sm font-medium text-red-950">
+              Los datos de la opción de respuesta {opcionAEliminar.nombre} serán
+              eliminados del sistema
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={confirmarEliminacion}
+                className="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition"
+              >
+                ELIMINAR
+              </button>
+              <button
+                type="button"
+                onClick={cancelarEliminacion}
+                className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition"
+              >
+                CANCELAR
+              </button>
+            </div>
+          </div>
+        )}
 
         {criterioAplicado === null ? (
           <p className="text-sm text-gray-500 italic">
